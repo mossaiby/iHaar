@@ -1,6 +1,6 @@
-"""Build paper/supplementary_camwa.tex for the article: Part A (statements and proofs of Results 1-5)
+"""Build paper/supplementary_ijnme.tex for the article: Part A (statements and proofs of Results 1-5)
 from supplementary.tex (run make_supplement.py first), Part B (tables S1-S19 and the 3D figure), and the
-tables moved out of the main text (S20 onwards, written by make_camwa.py)."""
+tables moved out of the main text (S20 onwards, written by make_ijnme.py)."""
 import os, re
 os.chdir(os.path.join(os.path.dirname(__file__), ".."))
 lean = open("supplementary.tex").read()
@@ -57,8 +57,8 @@ $0.51$ (b) and $0.76$ (c) at $t=""" + ("%.4f" % _t3 if _t3 else "T") + r"""$. Th
 \end{document}
 """
 b = re.sub(r"(?<![A-Za-z\\])D_([12])", r"\\mathbf D_\1", body + tail[:tail.index(r"\end{document}")])
-# tables moved out of the main text (S20 onwards), written by make_camwa.py
-b += "\\clearpage\n" + open("tables/camwa_moved.tex").read() + "\n"
+# tables moved out of the main text (S20 onwards), written by make_ijnme.py
+b += "\\clearpage\n" + open("tables/ijnme_moved.tex").read() + "\n"
 k = lean.index(r"\begin{thebibliography}"); bib = lean[lean.rfind(r"\ifincludeproof", 0, k):lean.index(r"\end{document}")]
-open("supplementary_camwa.tex", "w").write(a + b + bib + "\\end{document}\n")
-print("supplementary_camwa.tex written;", b.count(r"\begin{table}"), "tables")
+open("supplementary_ijnme.tex", "w").write(a + b + bib + "\\end{document}\n")
+print("supplementary_ijnme.tex written;", b.count(r"\begin{table}"), "tables")

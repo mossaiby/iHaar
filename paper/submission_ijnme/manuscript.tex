@@ -15,7 +15,7 @@
 \setlength{\emergencystretch}{2.5em}
 \newcommand{\repo}{\url{https://github.com/mossaiby/iHaar}}
 \newcommand{\archive}{\url{https://github.com/mossaiby/iHaar/releases/tag/v1.2}}
-\journal{Computers \& Mathematics with Applications}
+\journal{International Journal for Numerical Methods in Engineering}
 
 \begin{document}
 \begin{frontmatter}
@@ -142,7 +142,7 @@ Input: knots $t_0<\dots<t_N$ and the type of each end (value prescribed, or zero
 \end{algorithm}
 
 \begin{figure}[t]\centering
-\includegraphics[width=0.95\textwidth]{../figures/panels/pipeline.pdf}
+\includegraphics[width=0.95\textwidth]{pipeline.pdf}
 \caption{From the grid to the solution. The one-dimensional operators are assembled from two tridiagonal
 matrices; Theorem~\ref{thm:spectrum} guarantees a real eigendecomposition on any grid, and the
 multidimensional problem is then solved by dense matrix products instead of one dense system.}\label{fig:pipeline}
@@ -167,8 +167,8 @@ Section~\ref{sec:robust}.
 
 \begin{figure}[t]\centering
 \begin{tabular}{@{}cc@{}}
-\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/spec_grid.pdf}}\end{tabular} &
-\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/spec_eigs.pdf}}\end{tabular}\\
+\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{spec_grid.pdf}}\end{tabular} &
+\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{spec_eigs.pdf}}\end{tabular}\\
 \small (a) & \small (b)\\
 \end{tabular}
 \caption{Theorem~\ref{thm:spectrum} on a strongly non-uniform grid ($N=48$). (a) Cell sizes, spanning three
@@ -289,7 +289,7 @@ grid is only a few times slower.
 
 \begin{figure}[t]\centering
 \begin{tabular}{@{}cc@{}}
-\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/verification.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/cost.pdf}}\end{tabular}\\
+\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{verification.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{cost.pdf}}\end{tabular}\\
 \small (a) & \small (b)\\
 \end{tabular}\par\smallskip
 \caption{(a) Maximum nodal error versus cells per direction for two model problems. (b) Wall time of one solve with $N^2$ unknowns for the classical dense HWCM system, the Bartels--Stewart algorithm, fast diagonalization and the cosine transform (data in Tables~S21 and~S23).}\label{fig:verify}
@@ -325,11 +325,11 @@ Section~\ref{sec:local} shows how this factor can be removed.
 
 \begin{figure}[t]\centering
 \begin{tabular}{@{}cc@{}}
-\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/trac_error.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/trac_grid.pdf}}\end{tabular}\\
+\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{trac_error.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{trac_grid.pdf}}\end{tabular}\\
 \small (a) & \small (b)\\
 \end{tabular}\par\smallskip
 \begin{tabular}{@{}c@{}}
-\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/trac_cellsize.pdf}}\end{tabular}\\
+\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{trac_cellsize.pdf}}\end{tabular}\\
 \small (c)\\
 \end{tabular}\par\smallskip
 \caption{Corner singularity at the end of a traction-free face ($\nu=0.3$). (a) Relative $H^1$ error versus number of unknowns for uniform and automatic refinement, with the scaled indicator. (b) Grid generated after 12 refinement cycles; the red edge is the traction-free face and the star marks the singular point. (c) Cell size versus distance to the singular point on the grid of (b).}\label{fig:trac}
@@ -342,18 +342,18 @@ size of the smallest cell.
 
 \begin{figure}[t]\centering
 \begin{tabular}{@{}cc@{}}
-\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/el_vm.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/el_vm_zoom.pdf}}\end{tabular}\\
+\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{el_vm.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{el_vm_zoom.pdf}}\end{tabular}\\
 \small (a) & \small (b)\\
 \end{tabular}\par\smallskip
 \begin{tabular}{@{}c@{}}
-\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/el_vm_line.pdf}}\end{tabular}\\
+\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{el_vm_line.pdf}}\end{tabular}\\
 \small (c)\\
 \end{tabular}\par\smallskip
 \caption{Stress field for the corner singularity of Fig.~\ref{fig:trac} ($\nu=0.3$), computed on the grid of Fig.~\ref{fig:trac}(b). (a) von Mises stress on the whole domain (logarithmic colour scale). (b) Zoom at the singular point, with the grid lines. (c) von Mises stress along the line at $45^\circ$ into the body versus distance to the singular point, compared with the exact field.}\label{fig:elfields}
 \end{figure}
 
 \begin{figure}[t]\centering
-\includegraphics[width=\textwidth]{../figures/adaptivity_cases.pdf}
+\includegraphics[width=\textwidth]{adaptivity_cases.pdf}
 \caption{Automatic refinement for six further configurations: corners of opening $1.25\pi$ to $1.95\pi$ at
 the end of a traction-free face, two singular corners, and a boundary layer. Relative $H^1$ error versus
 unknowns for the Haar-detail indicator and for refinement by the true error (oracle), with fitted rates
@@ -367,16 +367,49 @@ accurate, but it has four times as many unknowns. In this benchmark, at equal ac
 including assembly (about 1.1 times without it) and about 30\% less memory. These time and memory factors depend on implementation and
 hardware; the factor in unknowns does not. A sparse direct solver was about 70 times slower than conjugate gradients with the
 fast-diagonalization preconditioner (11.2~s at 193\,980 unknowns), so much of the speed-up often reported for structured methods comes from the
-solver. \input{tables/amg_note.tex}
+solver. We also preconditioned $Q_2$ with smoothed-aggregation algebraic multigrid (pyamg) using rigid-body near-nullspace modes. With the default pyamg settings, the number of CG iterations grew from 16 to 1700 as refinement stretched the cells, and CG did not converge within 2000 iterations from 193\,980 unknowns onwards; with an evolution strength measure designed for anisotropy, the number of CG iterations grew from 12 to 1589 as refinement stretched the cells, and CG did not converge within 2000 iterations from 283\,324 unknowns onwards. On the same grids, the fast-diagonalization preconditioner needed 11 to 20 CG iterations. These AMG settings were not tuned for the extreme anisotropy of adaptively refined tensor grids, and better-suited AMG variants may close the gap; the complete data are in \url{results/E13.json}.
 
 \begin{table}[t]\centering\small
 \caption{Collocation versus $Q_2$ finite elements on identical grids (every third refinement cycle).
 Memory counts operators, factorizations and Krylov vectors.}\label{tab:q2}
-\input{tables/t_q2.tex}
+\textit{(a) IHWC collocation: GMRES with the FDM preconditioner}\\[2pt]
+\begin{tabular}{rr c ccc}
+\toprule
+cycle & unknowns & $e_{H^1}$ & setup (s) & solve (s) & MB\\
+\midrule
+0 & 144 & $1.23{\times}10^{-1}$ & 0.00 & 0.00 & 4.6\\
+3 & 280 & $6.68{\times}10^{-2}$ & 0.00 & 0.00 & 4.7\\
+6 & 532 & $3.22{\times}10^{-2}$ & 0.00 & 0.00 & 4.8\\
+9 & 1550 & $1.05{\times}10^{-2}$ & 0.00 & 0.01 & 5.6\\
+12 & 4982 & $3.42{\times}10^{-3}$ & 0.00 & 0.01 & 8.2\\
+15 & 16182 & $1.11{\times}10^{-3}$ & 0.01 & 0.03 & 16.6\\
+18 & 48960 & $3.59{\times}10^{-4}$ & 0.07 & 0.10 & 41.3\\
+21 & 149008 & $1.17{\times}10^{-4}$ & 0.21 & 0.19 & 116.6\\
+22 & 215644 & $8.03{\times}10^{-5}$ & 0.31 & 0.35 & 166.8\\
+\bottomrule
+\end{tabular}
+
+\medskip
+\textit{(b) $Q_2$ finite elements on the same grids, same cycles (rows) as in (a): CG with the FDM preconditioner, and sparse direct solve}\\[2pt]
+\begin{tabular}{r c cccc}
+\toprule
+unknowns & $e_{H^1}$ & asm.\ (s) & CG (s) & MB & direct (s)\\
+\midrule
+480 & $7.22{\times}10^{-2}$ & 0.00 & 0.00 & 0.2 & 0.00\\
+988 & $5.39{\times}10^{-2}$ & 0.01 & 0.00 & 0.3 & 0.00\\
+1944 & $2.61{\times}10^{-2}$ & 0.01 & 0.00 & 0.7 & 0.01\\
+5880 & $8.43{\times}10^{-3}$ & 0.01 & 0.01 & 2.0 & 0.04\\
+19344 & $2.73{\times}10^{-3}$ & 0.04 & 0.03 & 6.8 & 0.26\\
+63664 & $8.80{\times}10^{-4}$ & 0.13 & 0.07 & 22.7 & 1.76\\
+193980 & $2.84{\times}10^{-4}$ & 0.44 & 0.17 & 69.4 & 11.18\\
+592780 & $9.21{\times}10^{-5}$ & 1.45 & 0.57 & 212.6 & --\\
+858676 & $6.33{\times}10^{-5}$ & 2.15 & 1.04 & 308.2 & --\\
+\bottomrule
+\end{tabular}
 \end{table}
 \begin{figure}[t]\centering
 \begin{tabular}{@{}cc@{}}
-\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/q2_error.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/q2_time.pdf}}\end{tabular}\\
+\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{q2_error.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{q2_time.pdf}}\end{tabular}\\
 \small (a) & \small (b)\\
 \end{tabular}\par\smallskip
 \caption{Collocation (IHWC) versus $Q_2$ finite elements on identical grids. (a) Error versus number of unknowns. (b) Solve time versus error for IHWC and for $Q_2$ with CG and the fast-diagonalization preconditioner, a sparse direct solver, and CG with algebraic multigrid (converged solves only).}\label{fig:q2}
@@ -407,7 +440,7 @@ done.
 
 \begin{figure}[t]\centering
 \begin{tabular}{@{}cc@{}}
-\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/local_patches.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/local_error.pdf}}\end{tabular}\\
+\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{local_patches.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{local_error.pdf}}\end{tabular}\\
 \small (a) & \small (b)\\
 \end{tabular}\par\smallskip
 \caption{Local refinement by composite patches (Laplace equation, corner singularity at the star). (a) Nested patches, here with $L=4$ levels of $8\times8$ cells. (b) Relative $H^1$ error versus unknowns for uniform grids, the tensor grid with the same local resolution, and the composite patches, with fitted rates (balanced refinement, $L=2\log_2n$).}\label{fig:local}
@@ -422,7 +455,7 @@ is 25 times more accurate than finite differences, and at 7.2 nodes 110 times.
 
 \begin{figure}[t]\centering
 \begin{tabular}{@{}c@{}}
-\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/resolution.pdf}}\end{tabular}\\
+\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{resolution.pdf}}\end{tabular}\\
 \end{tabular}\par\smallskip
 \caption{Planar interface ($\varepsilon=0.01$): maximum nodal error versus nodes per $\sqrt2\varepsilon$ (data in Table~S5).}\label{fig:res}
 \end{figure}
@@ -434,7 +467,7 @@ monotonically on all grids (Fig.~\ref{fig:ac} and Table~S12).
 
 \begin{figure}[t]\centering
 \begin{tabular}{@{}cc@{}}
-\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/ac_radius.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/ac_energy.pdf}}\end{tabular}\\
+\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{ac_radius.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{ac_energy.pdf}}\end{tabular}\\
 \small (a) & \small (b)\\
 \end{tabular}\par\smallskip
 \caption{Allen--Cahn shrinking circle ($\varepsilon=0.02$, $\Delta t=0.05$). (a) Squared radius versus time, with the sharp-interface law. (b) Discrete energy.}\label{fig:ac}
@@ -448,11 +481,11 @@ unknowns, and on $512^2$ it is 16 times more accurate than $\mathbf D_2$.
 
 \begin{figure}[t]\centering
 \begin{tabular}{@{}cc@{}}
-\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/star_levelsets.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/star_zoom.pdf}}\end{tabular}\\
+\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{star_levelsets.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{star_zoom.pdf}}\end{tabular}\\
 \small (a) & \small (b)\\
 \end{tabular}\par\smallskip
 \begin{tabular}{@{}c@{}}
-\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/star_gradient.pdf}}\end{tabular}\\
+\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{star_gradient.pdf}}\end{tabular}\\
 \small (c)\\
 \end{tabular}\par\smallskip
 \caption{Allen--Cahn star, $\varepsilon=0.004$, at $t=120$. (a) Zero level sets of the reference and of the $256^2$ solutions, and the initial interface. (b) Zoom at a tip, with the $256^2$ grid nodes. (c) Gradient magnitude of the reference solution.}\label{fig:star}
@@ -460,7 +493,17 @@ unknowns, and on $512^2$ it is 16 times more accurate than $\mathbf D_2$.
 \begin{table}[t]\centering\small
 \caption{Allen--Cahn star ($\varepsilon=0.004$): maximum nodal error and area error against the $1024^2$
 reference, and cost per step.}\label{tab:star}
-\input{tables/t_star.tex}
+\begin{tabular}{ll ccc}
+\toprule
+grid & operator & max nodal error & area error & ms per step\\
+\midrule
+$256^2$ & $\mathbf D_2$ & $1.36{\times}10^{-1}$ & $2.43{\times}10^{-4}$ & 1.5\\
+$256^2$ & $\mathbf D_2^{(4)}$ & $5.27{\times}10^{-2}$ & $6.07{\times}10^{-5}$ & 1.5\\
+$512^2$ & $\mathbf D_2$ & $4.12{\times}10^{-2}$ & $6.88{\times}10^{-5}$ & 9.0\\
+$512^2$ & $\mathbf D_2^{(4)}$ & $2.63{\times}10^{-3}$ & $4.23{\times}10^{-6}$ & 9.2\\
+$1024^2$ (reference) & $\mathbf D_2^{(4)}$ & -- & -- & 93\\
+\bottomrule
+\end{tabular}
 \end{table}
 
 The most demanding case is Cahn--Hilliard with $\varepsilon=0.0015$ on $1024^2$, which gives 2.2 nodes per
@@ -471,15 +514,15 @@ nodal profile across an interface coincides with the exact $\tanh$ profile. The 
 
 \begin{figure}[t]\centering
 \begin{tabular}{@{}ccc@{}}
-\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/ch_snap0.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/ch_snap1.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/ch_snap2.pdf}}\end{tabular}\\
+\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{ch_snap0.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{ch_snap1.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{ch_snap2.pdf}}\end{tabular}\\
 \small (a) & \small (b) & \small (c)\\
 \end{tabular}\par\smallskip
 \begin{tabular}{@{}cc@{}}
-\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/ch_zoom.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/ch_gradient.pdf}}\end{tabular}\\
+\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{ch_zoom.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{ch_gradient.pdf}}\end{tabular}\\
 \small (d) & \small (e)\\
 \end{tabular}\par\smallskip
 \begin{tabular}{@{}cc@{}}
-\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/ch_energy.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/ch_profile.pdf}}\end{tabular}\\
+\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{ch_energy.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{ch_profile.pdf}}\end{tabular}\\
 \small (f) & \small (g)\\
 \end{tabular}\par\smallskip
 \caption{Cahn--Hilliard with $\varepsilon=0.0015$ on $1024^2$. (a)--(c) Concentration at $t=0.0003$, $0.0033$ and $0.0333$; the box in (c) marks the region shown in (d). (d) Zoom in which each square is one node. (e) Gradient magnitude at the final time. (f) Discrete energy. (g) Nodal values along a grid line crossing an interface, compared with the $\tanh$ profile.}\label{fig:chsharp}
@@ -493,11 +536,11 @@ for Allen--Cahn.
 
 \begin{figure}[t]\centering
 \begin{tabular}{@{}cc@{}}
-\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/surf_star.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/surf_star_tip.pdf}}\end{tabular}\\
+\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{surf_star.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{surf_star_tip.pdf}}\end{tabular}\\
 \small (a) & \small (b)\\
 \end{tabular}\par\smallskip
 \begin{tabular}{@{}c@{}}
-\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/surf_ch.pdf}}\end{tabular}\\
+\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{surf_ch.pdf}}\end{tabular}\\
 \small (c)\\
 \end{tabular}\par\smallskip
 \caption{Final states as surfaces. (a) Allen--Cahn star at $t=120$ ($1024^2$ reference, every fourth node shown). (b) Zoom at a tip of (a), every node shown. (c) Cahn--Hilliard with $\varepsilon=0.0015$ on $1024^2$ at the final time, window $[0.44,0.52]^2$ (containing the zoom of Fig.~\ref{fig:chsharp}(d)), every node shown.}\label{fig:surf}
@@ -516,14 +559,14 @@ as Poisson's ratio approaches one half (Tables~S1 and~S2).
 
 \begin{figure}[t]\centering
 \begin{tabular}{@{}c@{}}
-\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/scheme_comparison.pdf}}\end{tabular}\\
+\begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{scheme_comparison.pdf}}\end{tabular}\\
 \end{tabular}\par\smallskip
 \caption{Planar interface: maximum nodal error versus resolution for five operators.}\label{fig:compare}
 \end{figure}
 
 \subsection{Performance}
 A phase-field time step costs $O(N^d\log N)$ operations with fast cosine transforms. On the CPU of Table~S20 this amounted to between $10^{7}$ and $5\times10^{7}$ unknowns per second (Table~S26). Absolute timings
-depend on the hardware; the complexity does not. \input{tables/gpu_note.tex}
+depend on the hardware; the complexity does not. GPU timings were measured on an NVIDIA GeForce RTX 3050 Ti Laptop GPU (CUDA 13.2, CuPy 14.2.0); times are per step after warm-up, with device synchronization.
 
 %==========================================================================
 \section{Practical guidelines}\label{sec:guide}
@@ -582,28 +625,27 @@ method needed about a quarter of the unknowns. For smooth problems on uniform bo
 methods remain the better choice.
 
 
-\section*{CRediT authorship contribution statement}
+\section*{Author contributions}
 \textbf{Farshid Mossaiby:} Conceptualization, Methodology, Software, Validation, Formal analysis,
 Investigation, Resources, Data curation, Writing -- original draft, Writing -- review and editing,
 Visualization, Supervision, Project administration.
 
-\section*{Declaration of competing interest}
-The author declares no known competing financial interests or personal relationships that could have
-appeared to influence the work reported in this paper.
+\section*{Conflict of interest statement}
+The author declares no potential conflict of interests.
 
-\section*{Funding}
+\section*{Funding information}
 This research did not receive any specific grant from funding agencies in the public, commercial, or
 not-for-profit sectors.
 
-\section*{Declaration of generative AI and AI-assisted technologies in the writing process}
+\section*{Use of generative AI}
 During the preparation of this work, the author used generative artificial intelligence (AI) tools to
 assist with coding the numerical examples and with drafting and formatting the manuscript. After using
 these tools, the author reviewed, edited and verified the content as needed, and takes full
 responsibility for the accuracy, integrity and content of the published article.
 
-\section*{Code and data availability statement}
-The implementation, the tests and the scripts that produce every table and figure are openly available
-at \repo; the version used in this paper is the GitHub release v1.2 (\archive). Dependencies are listed in
+\section*{Data availability statement}
+The data and code that support the findings of this study are openly available. The implementation,
+the tests and the scripts that produce every table and figure are at \repo; the version used in this paper is the GitHub release v1.2 (\archive). Dependencies are listed in
 \texttt{requirements.txt} (CPU) and \texttt{requirements-gpu.txt} (GPU). All data are generated by these
 scripts; the stored results (\texttt{results/*.json}) and the generated tables are part of the release.
 
