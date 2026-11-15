@@ -4,7 +4,7 @@ template files for upload. The article uses the Springer Nature LaTeX template (
 version 3.1, single column, sn-mathphys-num), which is not part of TeX Live/MiKTeX; the class and the .bst
 file are kept in tools/sn/ and copied next to the sources. The Supplementary Material is uploaded as
 Online Resource 1 (ESM_1.pdf, compiled from ESM_1.tex). A compiled cover_letter.pdf is kept."""
-import os, re, shutil, zipfile
+import datetime, os, re, shutil, subprocess, zipfile
 os.chdir(os.path.join(os.path.dirname(__file__), ".."))
 out = "submission_cm"
 os.makedirs(out, exist_ok=True)   # emptied file by file: the folder itself may be locked on Windows
@@ -39,6 +39,49 @@ def flatten(src, dst):
 main_figs = flatten("manuscript_cm.tex", "manuscript.tex")
 esm_figs = flatten("supplementary_cm.tex", "ESM_1.tex")
 shutil.copy("tools/cm_cover_letter.md", os.path.join(out, "cover_letter.md"))
+
+
+def cover_letter_pdf(md, outdir):
+    """Typeset the Markdown cover letter as cover_letter.pdf (pdflatex; no pandoc needed). [Date] becomes
+    today's date; other bracketed notes to the author (e.g. on suggested reviewers) are left out."""
+    def inline(t):
+        t = t.replace("\\", r"\textbackslash{}").replace("&", r"\&").replace("%", r"\%").replace("_", r"\_")
+        t = t.replace("#", r"\#").replace(" × ", r"~$\times$~").replace("×", r"$\times$").replace("–", "--")
+        t = re.sub(r'"(.+?)"', r"``\1''", t, flags=re.S)
+        t = re.sub(r"(https?://\S+?)([.,;)]?)(?=\s|$)", r"\\url{\1}\2", t)
+        t = re.sub(r"\*\*(.+?)\*\*", r"\\textbf{\1}", t, flags=re.S)
+        return re.sub(r"\*(.+?)\*", r"\\emph{\1}", t, flags=re.S)
+    body = []
+    for block in re.split(r"\n\s*\n", open(md, encoding="utf-8").read().strip()):
+        if block.strip() == "[Date]":
+            d = datetime.date.today(); body.append(r"\hfill %d %s %d" % (d.day, d.strftime("%B"), d.year))
+        elif block.startswith("[") and block.rstrip().endswith("]"):
+            continue
+        elif block.lstrip().startswith("- "):
+            items = re.split(r"(?m)^- ", block.strip())[1:]
+            body.append("\\begin{itemize}\n" + "\n".join(r"\item " + inline(" ".join(i.split())) for i in items)
+                        + "\n\\end{itemize}")
+        else:   # keep the line breaks of address and signature blocks (short first line), reflow paragraphs
+            lines = block.split("\n")
+            if len(lines) > 1 and len(lines[0]) < 40:
+                body.append("\\noindent " + "\\\\\n".join(inline(l) for l in lines))
+            else:
+                body.append(inline(" ".join(block.split())))
+    tex = (r"""\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}\usepackage{newtxtext}\usepackage[hmargin=25mm,vmargin=20mm]{geometry}
+\usepackage{enumitem}\usepackage[hidelinks]{hyperref}
+\setlist{itemsep=2pt,topsep=4pt}\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}\pagestyle{empty}
+\begin{document}
+""" + "\n\n".join(body) + "\n\\end{document}\n")
+    open(os.path.join(outdir, "cover_letter.tex"), "w", encoding="utf-8").write(tex)
+    for _ in range(2):
+        subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "cover_letter.tex"],
+                       cwd=outdir, capture_output=True, check=True)
+    for ext in ("aux", "log", "out", "tex"):
+        os.remove(os.path.join(outdir, "cover_letter." + ext)) if os.path.exists(os.path.join(outdir, "cover_letter." + ext)) else None
+
+
+cover_letter_pdf("tools/cm_cover_letter.md", out)
 src = ["manuscript.tex"] + main_figs + CLASS
 with zipfile.ZipFile(os.path.join(out, "latex_source.zip"), "w", zipfile.ZIP_DEFLATED) as z:
     for f in src:

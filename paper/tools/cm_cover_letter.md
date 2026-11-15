@@ -1,9 +1,9 @@
 [Date]
 
-The Editors
+The Editor
 *Computational Mechanics*
 
-Dear Editors,
+Dear Editor,
 
 Please consider the enclosed manuscript, **"Fast solvers on arbitrary grids for Haar wavelet collocation:
 sharp-interface phase-field computations and adaptive elastostatics"**, for publication in *Computational

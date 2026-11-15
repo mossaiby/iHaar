@@ -320,4 +320,5 @@ open("manuscript_cm.tex", "w").write(out)
 print("references:", len(cited), "| missing:", miss, "| moved tables:", SNUM, "+ t_local -> S27")
 abs_ = out[out.index(r"\abstract{") + 10: out.index(r"\keywords{")].rstrip().rstrip("}")
 kw = out[out.index(r"\keywords{") + 10: out.index("}", out.index(r"\keywords{"))]
-print("abstract words:", len(re.sub(r"\$[^$]*\$", "X", abs_).split()), "(150-250) | keywords:", len(kw.split(",")), "(4-6)")
+print("abstract words:", len(re.sub(r"\$[^$]*\$", "X", abs_).split()), "(150-250) | keywords:", len(kw.split(",")), "(at most 5)")
+assert len(kw.split(",")) <= 5, "at most five keywords"
