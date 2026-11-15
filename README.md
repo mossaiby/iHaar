@@ -16,8 +16,8 @@ git clone https://github.com/mossaiby/iHaar.git
 cd iHaar
 ```
 
-Code, tests and reproduction scripts for the manuscript submitted to *International Journal for Numerical
-Methods in Engineering* (`paper/submission_ijnme/`).
+Code, tests and reproduction scripts for the manuscript submitted to *Computational Mechanics*
+(`paper/submission_cm/`).
 
 ## Layout
 ```
@@ -46,14 +46,16 @@ experiments/run_all.py     every table/figure: E1 verification/cost, E2 elastici
 requirements.txt / requirements-gpu.txt   dependencies (GPU file adds CuPy)
 experiments/make_tables.py  LaTeX tables generated from results/*.json -> paper/tables/
 experiments/make_figures.py figure panels generated from results/ -> figures/panels/
-paper/manuscript_ijnme.tex the article (elsarticle), built by `python paper/tools/make_ijnme.py` from
-                           tools/ijnme_front.tex (front matter, method), tools/paper_body.py (results),
-                           tools/ijnme_appendix.tex (appendices)
-paper/supplementary_ijnme.tex  its Supplementary Material (proofs: Part A; tables S1-S27: Part B),
-                           built by `python paper/tools/make_supplement_ijnme.py`
-paper/submission_ijnme/    self-contained submission (tables inlined, figures, cover letter,
-                           latex_source.zip with the LaTeX sources and figures for upload),
-                           built by `python paper/tools/make_submission_ijnme.py`
+paper/manuscript_cm.tex    the article (Springer Nature template sn-jnl.cls in tools/sn/), built by
+                           `python paper/tools/make_cm.py` from
+                           tools/cm_front.tex (front matter, method), tools/paper_body.py (results),
+                           tools/cm_appendix.tex (appendices),
+                           tools/cm_references.tex (references, Springer basic style)
+paper/supplementary_cm.tex its Supplementary Material = Online Resource 1 (proofs: Part A; tables S1-S27: Part B),
+                           built by `python paper/tools/make_supplement_cm.py`
+paper/submission_cm/       self-contained submission (tables inlined, figures, cover letter, ESM_1.tex,
+                           latex_source.zip with the LaTeX sources, figures and sn-jnl.cls for upload),
+                           built by `python paper/tools/make_submission_cm.py`
 paper/manuscript.tex, paper/manuscript_lean.tex   earlier full and lean drafts; sources of the
                            statements, proofs, body text and bibliography used by the build scripts
 paper/supplementary.tex    Part A source (statements and proofs), built by `python paper/tools/make_supplement.py`
@@ -69,8 +71,8 @@ python experiments/run_all.py            # ~25 min on one core (E8c alone ~8 min
 # --only E8c_stage0, E8c_stage1, E8c_stage2, then E8c_finalize and E8fig
 python experiments/make_tables.py
 python experiments/make_figures.py      # individual figure panels -> figures/panels/
-python paper/tools/make_supplement.py && python paper/tools/make_ijnme.py && python paper/tools/make_supplement_ijnme.py && python paper/tools/make_submission_ijnme.py
-cd paper/submission_ijnme && latexmk -pdf manuscript.tex supplementary.tex    # needs elsarticle.cls (TeX Live/MiKTeX)
+python paper/tools/make_supplement.py && python paper/tools/make_cm.py && python paper/tools/make_supplement_cm.py && python paper/tools/make_submission_cm.py
+cd paper/submission_cm && latexmk -pdf manuscript.tex ESM_1.tex    # sn-jnl.cls is copied into the folder
 ```
 `cleanup.ps1` removes LaTeX build files and Python caches.
 

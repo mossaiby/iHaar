@@ -1,11 +1,12 @@
-\documentclass[preprint,12pt]{elsarticle}
-\usepackage{amsmath,amssymb,amsthm,amsfonts}
-\usepackage{stix}
+\documentclass[pdflatex,sn-mathphys-num]{sn-jnl}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{amsthm}
+\usepackage[title]{appendix}
 \usepackage{booktabs,graphicx,xcolor,float,array}
-\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+\theoremstyle{thmstyleone}
 \newtheorem{theorem}{Theorem}
 \newtheorem{result}{Result}
-\theoremstyle{remark}
+\theoremstyle{thmstyletwo}
 \newtheorem{remark}{Remark}
 \newfloat{algorithm}{tbp}{loa}
 \floatname{algorithm}{Algorithm}
@@ -15,21 +16,17 @@
 \setlength{\emergencystretch}{2.5em}
 \newcommand{\repo}{\url{https://github.com/mossaiby/iHaar}}
 \newcommand{\archive}{\url{https://github.com/mossaiby/iHaar/releases/tag/v1.2}}
-\journal{International Journal for Numerical Methods in Engineering}
+\raggedbottom
 
 \begin{document}
-\begin{frontmatter}
-\title{Fast solvers on arbitrary grids for Haar wavelet collocation:
+\title[Fast solvers on arbitrary grids for Haar wavelet collocation]{Fast solvers on arbitrary grids for Haar wavelet collocation:
 sharp-interface phase-field computations and adaptive elastostatics}
 
-\author[inst1]{Farshid Mossaiby\corref{cor1}}
-\ead{mossaiby@eng.ui.ac.ir}
-\cortext[cor1]{Corresponding author}
-\affiliation[inst1]{organization={Department of Civil Engineering, University of Isfahan},
-            city={Isfahan}, postcode={81744-73441}, country={Iran}}
+\author*[1]{\fnm{Farshid} \sur{Mossaiby}}\email{mossaiby@eng.ui.ac.ir}
+\affil*[1]{\orgdiv{Department of Civil Engineering}, \orgname{University of Isfahan},
+\orgaddress{\city{Isfahan}, \postcode{81744-73441}, \country{Iran}}}
 
-\begin{abstract}
-The Haar wavelet collocation method (HWCM) is widely used in engineering because it is simple to derive
+\abstract{The Haar wavelet collocation method (HWCM) is widely used in engineering because it is simple to derive
 and to program. In two and three dimensions, however, it is usually solved through large dense matrices,
 graded grids must be designed by hand, and the accuracy is limited to second order. We show that, written
 in nodal values, HWCM is midpoint quadratic-spline collocation, and that an exact three-term relation
@@ -44,14 +41,11 @@ modified-energy law and resolve interfaces with about four nodes across the tran
 elastostatics of compressible materials with displacement and traction boundaries, where refinement driven
 by the Haar detail coefficients recovered the optimal convergence rate at the tested corner singularities.
 Against biquadratic finite elements on identical grids, the method needed about a quarter of the unknowns.
-The code that reproduces every result is openly available.
-\end{abstract}
+The code that reproduces every result is openly available.}
 
-\begin{keyword}
-Haar wavelet collocation \sep quadratic spline collocation \sep fast diagonalization \sep adaptive refinement \sep
-Cahn--Hilliard equation \sep elastostatics
-\end{keyword}
-\end{frontmatter}
+\keywords{Haar wavelet collocation, quadratic spline collocation, fast diagonalization, adaptive refinement, Cahn--Hilliard equation, elastostatics}
+
+\maketitle
 
 %==========================================================================
 \section{Introduction}
@@ -94,7 +88,7 @@ statements and proofs in Part~A of the Supplementary Material. The code is avail
 
 \begin{table}[t]\centering\footnotesize
 \caption{Comparison with the closest spline-collocation approaches, to the best of our knowledge. ``Spectrum'' refers to the one-dimensional collocation operator used by fast diagonalization or matrix decomposition.}\label{tab:closest}
-\begin{tabular}{p{0.14\textwidth}p{0.175\textwidth}p{0.13\textwidth}p{0.23\textwidth}p{0.17\textwidth}}
+\begin{tabular}{p{0.14\textwidth}p{0.175\textwidth}p{0.13\textwidth}p{0.22\textwidth}p{0.17\textwidth}}
 \toprule
 Method & Trial space and collocation points & Grids & Spectrum & Fast solver\\
 \midrule
@@ -119,7 +113,7 @@ quadratic splines. We use the values $U_k$ at the cell midpoints, which are the 
 as unknowns.
 
 The key observation is that the nodal values and the cell values of $u''$ are linked by an exact
-three-term relation, derived in~\ref{app:identity}:
+three-term relation, derived in Appendix~\ref{app:identity}:
 \begin{equation}\label{eq:identity}
 \mathbf L\mathbf U+\mathbf b=\mathbf A\mathbf c,
 \end{equation}
@@ -134,7 +128,7 @@ Section~\ref{sec:tensor}.
 \begin{algorithm}[t]\small\hrule\smallskip
 \noindent\textbf{Algorithm 1: one-dimensional operators} (\texttt{ihaar/core.py}, class \texttt{Grid1D}).
 Input: knots $t_0<\dots<t_N$ and the type of each end (value prescribed, or zero slope).
-\step{1} Compute the cell widths and midpoints, and assemble the tridiagonal matrices $\mathbf L$ and $\mathbf A$ (\ref{app:identity}).
+\step{1} Compute the cell widths and midpoints, and assemble the tridiagonal matrices $\mathbf L$ and $\mathbf A$ (Appendix~\ref{app:identity}).
 \step{2} Factorize $\mathbf A$ (tridiagonal LU) and form $\mathbf D_2=\mathbf A^{-1}\mathbf L$ and the boundary vectors $\mathbf e_i=\mathbf A^{-1}\mathbf b_i$.
 \step{3} Form the first-derivative matrix $\mathbf D_1$ by summing the cell values of $u''$ along the grid~\eqref{eq:D1}.
 \step{4} Form the end slopes $s'(a)$ and $s'(b)$ as row vectors, for traction conditions.

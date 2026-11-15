@@ -1,11 +1,12 @@
-\documentclass[preprint,12pt]{elsarticle}
-\usepackage{amsmath,amssymb,amsthm,amsfonts}
-\usepackage{stix}
+\documentclass[pdflatex,sn-mathphys-num]{sn-jnl}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{amsthm}
+\usepackage[title]{appendix}
 \usepackage{booktabs,graphicx,xcolor,float,array}
-\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+\theoremstyle{thmstyleone}
 \newtheorem{theorem}{Theorem}
 \newtheorem{result}{Result}
-\theoremstyle{remark}
+\theoremstyle{thmstyletwo}
 \newtheorem{remark}{Remark}
 \newfloat{algorithm}{tbp}{loa}
 \floatname{algorithm}{Algorithm}
@@ -15,21 +16,17 @@
 \setlength{\emergencystretch}{2.5em}
 \newcommand{\repo}{\url{https://github.com/mossaiby/iHaar}}
 \newcommand{\archive}{\url{https://github.com/mossaiby/iHaar/releases/tag/v1.2}}
-\journal{International Journal for Numerical Methods in Engineering}
+\raggedbottom
 
 \begin{document}
-\begin{frontmatter}
-\title{Fast solvers on arbitrary grids for Haar wavelet collocation:
+\title[Fast solvers on arbitrary grids for Haar wavelet collocation]{Fast solvers on arbitrary grids for Haar wavelet collocation:
 sharp-interface phase-field computations and adaptive elastostatics}
 
-\author[inst1]{Farshid Mossaiby\corref{cor1}}
-\ead{mossaiby@eng.ui.ac.ir}
-\cortext[cor1]{Corresponding author}
-\affiliation[inst1]{organization={Department of Civil Engineering, University of Isfahan},
-            city={Isfahan}, postcode={81744-73441}, country={Iran}}
+\author*[1]{\fnm{Farshid} \sur{Mossaiby}}\email{mossaiby@eng.ui.ac.ir}
+\affil*[1]{\orgdiv{Department of Civil Engineering}, \orgname{University of Isfahan},
+\orgaddress{\city{Isfahan}, \postcode{81744-73441}, \country{Iran}}}
 
-\begin{abstract}
-The Haar wavelet collocation method (HWCM) is widely used in engineering because it is simple to derive
+\abstract{The Haar wavelet collocation method (HWCM) is widely used in engineering because it is simple to derive
 and to program. In two and three dimensions, however, it is usually solved through large dense matrices,
 graded grids must be designed by hand, and the accuracy is limited to second order. We show that, written
 in nodal values, HWCM is midpoint quadratic-spline collocation, and that an exact three-term relation
@@ -44,14 +41,11 @@ modified-energy law and resolve interfaces with about four nodes across the tran
 elastostatics of compressible materials with displacement and traction boundaries, where refinement driven
 by the Haar detail coefficients recovered the optimal convergence rate at the tested corner singularities.
 Against biquadratic finite elements on identical grids, the method needed about a quarter of the unknowns.
-The code that reproduces every result is openly available.
-\end{abstract}
+The code that reproduces every result is openly available.}
 
-\begin{keyword}
-Haar wavelet collocation \sep quadratic spline collocation \sep fast diagonalization \sep adaptive refinement \sep
-Cahn--Hilliard equation \sep elastostatics
-\end{keyword}
-\end{frontmatter}
+\keywords{Haar wavelet collocation, quadratic spline collocation, fast diagonalization, adaptive refinement, Cahn--Hilliard equation, elastostatics}
+
+\maketitle
 
 %==========================================================================
 \section{Introduction}
@@ -90,11 +84,11 @@ computations with thin interfaces, which conserve mass exactly, and elastostatic
 materials with traction boundaries and automatic, including local, refinement at corner singularities.
 Table~\ref{tab:closest} compares the method with the closest existing approaches. The main text keeps
 the mathematics to what is needed to use the method; derivations are in the appendices, and formal
-statements and proofs in Part~A of the Supplementary Material. The code is available at \repo.
+statements and proofs in Part~A of Online Resource~1. The code is available at \repo.
 
 \begin{table}[t]\centering\footnotesize
 \caption{Comparison with the closest spline-collocation approaches, to the best of our knowledge. ``Spectrum'' refers to the one-dimensional collocation operator used by fast diagonalization or matrix decomposition.}\label{tab:closest}
-\begin{tabular}{>{\raggedright\arraybackslash}p{0.14\textwidth}>{\raggedright\arraybackslash}p{0.175\textwidth}>{\raggedright\arraybackslash}p{0.13\textwidth}>{\raggedright\arraybackslash}p{0.23\textwidth}>{\raggedright\arraybackslash}p{0.17\textwidth}}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.14\textwidth}>{\raggedright\arraybackslash}p{0.175\textwidth}>{\raggedright\arraybackslash}p{0.13\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.17\textwidth}}
 \toprule
 Method & Trial space and collocation points & Grids & Spectrum & Fast solver\\
 \midrule
@@ -119,7 +113,7 @@ quadratic splines. We use the values $U_k$ at the cell midpoints, which are the 
 as unknowns.
 
 The key observation is that the nodal values and the cell values of $u''$ are linked by an exact
-three-term relation, derived in~\ref{app:identity}:
+three-term relation, derived in Appendix~\ref{app:identity}:
 \begin{equation}\label{eq:identity}
 \mathbf L\mathbf U+\mathbf b=\mathbf A\mathbf c,
 \end{equation}
@@ -134,7 +128,7 @@ Section~\ref{sec:tensor}.
 \begin{algorithm}[t]\small\hrule\smallskip
 \noindent\textbf{Algorithm 1: one-dimensional operators} (\texttt{ihaar/core.py}, class \texttt{Grid1D}).
 Input: knots $t_0<\dots<t_N$ and the type of each end (value prescribed, or zero slope).
-\step{1} Compute the cell widths and midpoints, and assemble the tridiagonal matrices $\mathbf L$ and $\mathbf A$ (\ref{app:identity}).
+\step{1} Compute the cell widths and midpoints, and assemble the tridiagonal matrices $\mathbf L$ and $\mathbf A$ (Appendix~\ref{app:identity}).
 \step{2} Factorize $\mathbf A$ (tridiagonal LU) and form $\mathbf D_2=\mathbf A^{-1}\mathbf L$ and the boundary vectors $\mathbf e_i=\mathbf A^{-1}\mathbf b_i$.
 \step{3} Form the first-derivative matrix $\mathbf D_1$ by summing the cell values of $u''$ along the grid~\eqref{eq:D1}.
 \step{4} Form the end slopes $s'(a)$ and $s'(b)$ as row vectors, for traction conditions.
@@ -145,7 +139,7 @@ Input: knots $t_0<\dots<t_N$ and the type of each end (value prescribed, or zero
 \includegraphics[width=0.95\textwidth]{../figures/panels/pipeline.pdf}
 \caption{From the grid to the solution. The one-dimensional operators are assembled from two tridiagonal
 matrices; Theorem~\ref{thm:spectrum} guarantees a real eigendecomposition on any grid, and the
-multidimensional problem is then solved by dense matrix products instead of one dense system.}\label{fig:pipeline}
+multidimensional problem is then solved by dense matrix products instead of one dense system}\label{fig:pipeline}
 \end{figure}
 
 \subsection{Main result: the fast solver always works}
@@ -158,7 +152,7 @@ real eigenvector matrix $\mathbf V$, and fast diagonalization is well defined.
 In plain terms: whatever grid the user or the refinement algorithm produces, the fast solver of
 Section~\ref{sec:tensor} can be used, without complex arithmetic and without restrictions such as a bounded
 ratio between neighbouring cells. On uniform grids $\mathbf D_2$ is symmetric, and the result is easy. On graded
-grids $\mathbf D_2$ is not symmetric, and the proof (Result~2 in the Supplementary Material) uses the theory of
+grids $\mathbf D_2$ is not symmetric, and the proof (Result~2 in Online Resource~1) uses the theory of
 oscillation matrices, developed by Gantmacher and Krein for vibrating mechanical
 systems~\cite{gantmacher2002oscillation}. Fig.~\ref{fig:spectrum} illustrates the result on a grid whose
 cells differ in size by three orders of magnitude in random order. The theorem says that the solver is
@@ -173,7 +167,7 @@ Section~\ref{sec:robust}.
 \end{tabular}
 \caption{Theorem~\ref{thm:spectrum} on a strongly non-uniform grid ($N=48$). (a) Cell sizes, spanning three
 orders of magnitude in random order. (b) Eigenvalues of $\mathbf D_2$ for both types of end condition: all are
-real (to machine precision), distinct and nonpositive.}\label{fig:spectrum}
+real (to machine precision), distinct and nonpositive}\label{fig:spectrum}
 \end{figure}
 
 \subsection{Uniform grids: cosine transforms, fourth order and mass conservation}
@@ -187,8 +181,7 @@ prescribed values, the order remains two. The correction costs nothing, because 
 only changes the eigenvalues. Plain HWCM has half the error constant of the three-point difference, so it
 is about twice as accurate on the same grid. Finally, with zero slopes at both ends the weighted sum
 $\sum_kh_kU_k$ is conserved exactly by $\mathbf D_2$ on any grid, which gives exact mass conservation for the
-Cahn--Hilliard equation. Formal statements and proofs of these properties are Results~3 and~4 of the
-Supplementary Material.
+Cahn--Hilliard equation. Formal statements and proofs of these properties are Results~3 and~4 of Online Resource~1.
 
 %==========================================================================
 \section{Fast solvers in two and three dimensions}\label{sec:tensor}
@@ -216,7 +209,7 @@ We solve the Allen--Cahn (AC) and Cahn--Hilliard (CH) equations with zero-flux b
 $u_t=-\mathcal G\mu$, $\mu=-\varepsilon^2\Delta u+u^3-u$, with $\mathcal G$ the identity for AC and $\mathcal G=-\Delta$
 for CH. The parameter $\varepsilon$ sets the interface thickness. Across an equilibrium interface
 $u\approx\tanh(d/\sqrt2\varepsilon)$, where $d$ is the distance to the interface. In time we use the
-stabilized SAV-BDF2 scheme~\cite{shen2018scalar} (\ref{app:sav}). It treats the nonlinear term explicitly
+stabilized SAV-BDF2 scheme~\cite{shen2018scalar} (Appendix~\ref{app:sav}). It treats the nonlinear term explicitly
 through a scalar auxiliary variable, so each step needs only one forward and one inverse transform and a
 division in the transform domain. On a uniform grid it is uniquely solvable for every time step, conserves
 the discrete mass exactly, and a modified energy never increases. The scheme works in three dimensions as
@@ -292,7 +285,7 @@ grid is only a few times slower.
 \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/verification.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/cost.pdf}}\end{tabular}\\
 \small (a) & \small (b)\\
 \end{tabular}\par\smallskip
-\caption{(a) Maximum nodal error versus cells per direction for two model problems. (b) Wall time of one solve with $N^2$ unknowns for the classical dense HWCM system, the Bartels--Stewart algorithm, fast diagonalization and the cosine transform (data in Tables~S21 and~S23).}\label{fig:verify}
+\caption{(a) Maximum nodal error versus cells per direction for two model problems. (b) Wall time of one solve with $N^2$ unknowns for the classical dense HWCM system, the Bartels--Stewart algorithm, fast diagonalization and the cosine transform (data in Tables~S21 and~S23)}\label{fig:verify}
 \end{figure}
 
 \subsection{Reliability of the fast solver}\label{sec:robust}
@@ -332,7 +325,7 @@ Section~\ref{sec:local} shows how this factor can be removed.
 \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/trac_cellsize.pdf}}\end{tabular}\\
 \small (c)\\
 \end{tabular}\par\smallskip
-\caption{Corner singularity at the end of a traction-free face ($\nu=0.3$). (a) Relative $H^1$ error versus number of unknowns for uniform and automatic refinement, with the scaled indicator. (b) Grid generated after 12 refinement cycles; the red edge is the traction-free face and the star marks the singular point. (c) Cell size versus distance to the singular point on the grid of (b).}\label{fig:trac}
+\caption{Corner singularity at the end of a traction-free face ($\nu=0.3$). (a) Relative $H^1$ error versus number of unknowns for uniform and automatic refinement, with the scaled indicator. (b) Grid generated after 12 refinement cycles; the red edge is the traction-free face and the star marks the singular point. (c) Cell size versus distance to the singular point on the grid of (b)}\label{fig:trac}
 \end{figure}
 
 Fig.~\ref{fig:elfields} shows the computed stress
@@ -349,7 +342,7 @@ size of the smallest cell.
 \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/el_vm_line.pdf}}\end{tabular}\\
 \small (c)\\
 \end{tabular}\par\smallskip
-\caption{Stress field for the corner singularity of Fig.~\ref{fig:trac} ($\nu=0.3$), computed on the grid of Fig.~\ref{fig:trac}(b). (a) von Mises stress on the whole domain (logarithmic colour scale). (b) Zoom at the singular point, with the grid lines. (c) von Mises stress along the line at $45^\circ$ into the body versus distance to the singular point, compared with the exact field.}\label{fig:elfields}
+\caption{Stress field for the corner singularity of Fig.~\ref{fig:trac} ($\nu=0.3$), computed on the grid of Fig.~\ref{fig:trac}(b). (a) von Mises stress on the whole domain (logarithmic colour scale). (b) Zoom at the singular point, with the grid lines. (c) von Mises stress along the line at $45^\circ$ into the body versus distance to the singular point, compared with the exact field}\label{fig:elfields}
 \end{figure}
 
 \begin{figure}[t]\centering
@@ -357,7 +350,7 @@ size of the smallest cell.
 \caption{Automatic refinement for six further configurations: corners of opening $1.25\pi$ to $1.95\pi$ at
 the end of a traction-free face, two singular corners, and a boundary layer. Relative $H^1$ error versus
 unknowns for the Haar-detail indicator and for refinement by the true error (oracle), with fitted rates
-(data in Table~S16).}\label{fig:adapt}
+(data in Table~S16)}\label{fig:adapt}
 \end{figure}
 
 To put these numbers in context, we solved the same problem with biquadratic ($Q_2$) finite elements on
@@ -379,7 +372,7 @@ Memory counts operators, factorizations and Krylov vectors.}\label{tab:q2}
 \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/q2_error.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/q2_time.pdf}}\end{tabular}\\
 \small (a) & \small (b)\\
 \end{tabular}\par\smallskip
-\caption{Collocation (IHWC) versus $Q_2$ finite elements on identical grids. (a) Error versus number of unknowns. (b) Solve time versus error for IHWC and for $Q_2$ with CG and the fast-diagonalization preconditioner, a sparse direct solver, and CG with algebraic multigrid (converged solves only).}\label{fig:q2}
+\caption{Collocation (IHWC) versus $Q_2$ finite elements on identical grids. (a) Error versus number of unknowns. (b) Solve time versus error for IHWC and for $Q_2$ with CG and the fast-diagonalization preconditioner, a sparse direct solver, and CG with algebraic multigrid (converged solves only)}\label{fig:q2}
 \end{figure}
 
 \subsection{Local refinement with composite patches}\label{sec:local}
@@ -410,7 +403,7 @@ done.
 \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/local_patches.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/local_error.pdf}}\end{tabular}\\
 \small (a) & \small (b)\\
 \end{tabular}\par\smallskip
-\caption{Local refinement by composite patches (Laplace equation, corner singularity at the star). (a) Nested patches, here with $L=4$ levels of $8\times8$ cells. (b) Relative $H^1$ error versus unknowns for uniform grids, the tensor grid with the same local resolution, and the composite patches, with fitted rates (balanced refinement, $L=2\log_2n$).}\label{fig:local}
+\caption{Local refinement by composite patches (Laplace equation, corner singularity at the star). (a) Nested patches, here with $L=4$ levels of $8\times8$ cells. (b) Relative $H^1$ error versus unknowns for uniform grids, the tensor grid with the same local resolution, and the composite patches, with fitted rates (balanced refinement, $L=2\log_2n$)}\label{fig:local}
 \end{figure}
 
 \subsection{Phase field: how many nodes does an interface need?}\label{sec:sharp}
@@ -424,7 +417,7 @@ is 25 times more accurate than finite differences, and at 7.2 nodes 110 times.
 \begin{tabular}{@{}c@{}}
 \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/resolution.pdf}}\end{tabular}\\
 \end{tabular}\par\smallskip
-\caption{Planar interface ($\varepsilon=0.01$): maximum nodal error versus nodes per $\sqrt2\varepsilon$ (data in Table~S5).}\label{fig:res}
+\caption{Planar interface ($\varepsilon=0.01$): maximum nodal error versus nodes per $\sqrt2\varepsilon$ (data in Table~S5)}\label{fig:res}
 \end{figure}
 
 For a shrinking circle under Allen--Cahn dynamics
@@ -437,7 +430,7 @@ monotonically on all grids (Fig.~\ref{fig:ac} and Table~S12).
 \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/ac_radius.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/ac_energy.pdf}}\end{tabular}\\
 \small (a) & \small (b)\\
 \end{tabular}\par\smallskip
-\caption{Allen--Cahn shrinking circle ($\varepsilon=0.02$, $\Delta t=0.05$). (a) Squared radius versus time, with the sharp-interface law. (b) Discrete energy.}\label{fig:ac}
+\caption{Allen--Cahn shrinking circle ($\varepsilon=0.02$, $\Delta t=0.05$). (a) Squared radius versus time, with the sharp-interface law. (b) Discrete energy}\label{fig:ac}
 \end{figure}
 
 For the Allen--Cahn six-fold star with $\varepsilon=0.004$, evolving under curvature flow, a $1024^2$
@@ -455,7 +448,7 @@ unknowns, and on $512^2$ it is 16 times more accurate than $\mathbf D_2$.
 \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/star_gradient.pdf}}\end{tabular}\\
 \small (c)\\
 \end{tabular}\par\smallskip
-\caption{Allen--Cahn star, $\varepsilon=0.004$, at $t=120$. (a) Zero level sets of the reference and of the $256^2$ solutions, and the initial interface. (b) Zoom at a tip, with the $256^2$ grid nodes. (c) Gradient magnitude of the reference solution.}\label{fig:star}
+\caption{Allen--Cahn star, $\varepsilon=0.004$, at $t=120$. (a) Zero level sets of the reference and of the $256^2$ solutions, and the initial interface. (b) Zoom at a tip, with the $256^2$ grid nodes. (c) Gradient magnitude of the reference solution}\label{fig:star}
 \end{figure}
 \begin{table}[t]\centering\small
 \caption{Allen--Cahn star ($\varepsilon=0.004$): maximum nodal error and area error against the $1024^2$
@@ -482,7 +475,7 @@ nodal profile across an interface coincides with the exact $\tanh$ profile. The 
 \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/ch_energy.pdf}}\end{tabular} & \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/ch_profile.pdf}}\end{tabular}\\
 \small (f) & \small (g)\\
 \end{tabular}\par\smallskip
-\caption{Cahn--Hilliard with $\varepsilon=0.0015$ on $1024^2$. (a)--(c) Concentration at $t=0.0003$, $0.0033$ and $0.0333$; the box in (c) marks the region shown in (d). (d) Zoom in which each square is one node. (e) Gradient magnitude at the final time. (f) Discrete energy. (g) Nodal values along a grid line crossing an interface, compared with the $\tanh$ profile.}\label{fig:chsharp}
+\caption{Cahn--Hilliard with $\varepsilon=0.0015$ on $1024^2$. (a)--(c) Concentration at $t=0.0003$, $0.0033$ and $0.0333$; the box in (c) marks the region shown in (d). (d) Zoom in which each square is one node. (e) Gradient magnitude at the final time. (f) Discrete energy. (g) Nodal values along a grid line crossing an interface, compared with the $\tanh$ profile}\label{fig:chsharp}
 \end{figure}
 Fig.~\ref{fig:surf} shows the final states of the two
 thin-interface computations as surfaces. The solution consists of flat plateaus at $u=\pm1$ joined by
@@ -500,7 +493,7 @@ for Allen--Cahn.
 \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/surf_ch.pdf}}\end{tabular}\\
 \small (c)\\
 \end{tabular}\par\smallskip
-\caption{Final states as surfaces. (a) Allen--Cahn star at $t=120$ ($1024^2$ reference, every fourth node shown). (b) Zoom at a tip of (a), every node shown. (c) Cahn--Hilliard with $\varepsilon=0.0015$ on $1024^2$ at the final time, window $[0.44,0.52]^2$ (containing the zoom of Fig.~\ref{fig:chsharp}(d)), every node shown.}\label{fig:surf}
+\caption{Final states as surfaces. (a) Allen--Cahn star at $t=120$ ($1024^2$ reference, every fourth node shown). (b) Zoom at a tip of (a), every node shown. (c) Cahn--Hilliard with $\varepsilon=0.0015$ on $1024^2$ at the final time, window $[0.44,0.52]^2$ (containing the zoom of Fig.~\ref{fig:chsharp}(d)), every node shown}\label{fig:surf}
 \end{figure}
 
 \subsection{When not to use the method}\label{sec:compare}
@@ -518,7 +511,7 @@ as Poisson's ratio approaches one half (Tables~S1 and~S2).
 \begin{tabular}{@{}c@{}}
 \begin{tabular}[t]{@{}c@{}}\raisebox{-\height}{\includegraphics{../figures/panels/scheme_comparison.pdf}}\end{tabular}\\
 \end{tabular}\par\smallskip
-\caption{Planar interface: maximum nodal error versus resolution for five operators.}\label{fig:compare}
+\caption{Planar interface: maximum nodal error versus resolution for five operators}\label{fig:compare}
 \end{figure}
 
 \subsection{Performance}
@@ -532,7 +525,7 @@ Table~\ref{tab:guide} summarizes the choices that worked in our computations.
 
 \begin{table}[t]\centering\small
 \caption{Practical recommendations.}\label{tab:guide}
-\begin{tabular}{>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.72\textwidth}}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.71\textwidth}}
 \toprule
 Decision & Recommendation\\
 \midrule
@@ -582,31 +575,44 @@ method needed about a quarter of the unknowns. For smooth problems on uniform bo
 methods remain the better choice.
 
 
-\section*{Author contributions}
-\textbf{Farshid Mossaiby:} Conceptualization, Methodology, Software, Validation, Formal analysis,
-Investigation, Resources, Data curation, Writing -- original draft, Writing -- review and editing,
-Visualization, Supervision, Project administration.
+\backmatter
 
-\section*{Conflict of interest statement}
-The author declares no potential conflict of interests.
+\bmhead{Supplementary information}
+Online Resource~1 (ESM\_1.pdf) is Online Resource~1 of this article. Part~A states formally and
+proves Results~1 to~5 (Result~2 is Theorem~\ref{thm:spectrum}); Part~B contains Tables~S1 to~S27 and
+Fig.~S1, which are cited in the text.
 
-\section*{Funding information}
+\section*{Statements and Declarations}
+
+\bmhead{Funding}
 This research did not receive any specific grant from funding agencies in the public, commercial, or
 not-for-profit sectors.
 
-\section*{Use of generative AI}
+\bmhead{Competing interests}
+The author has no relevant financial or non-financial interests to disclose.
+
+\bmhead{Author contributions}
+Conceptualization, methodology, software, validation, formal analysis, investigation, resources, data
+curation, writing -- original draft, writing -- review and editing, visualization, supervision and project
+administration: Farshid Mossaiby.
+
+\bmhead{Data and code availability}
+The data and code that support the findings of this study are openly available. The implementation, the
+tests and the scripts that produce every table and figure are at \repo; the version used in this paper is
+the GitHub release v1.2 (\archive). Dependencies are listed in \texttt{requirements.txt} (CPU) and
+\texttt{requirements-gpu.txt} (GPU). All data are generated by these scripts; the stored results
+(\texttt{results/*.json}) and the generated tables are part of the release.
+
+\bmhead{Use of generative AI}
 During the preparation of this work, the author used generative artificial intelligence (AI) tools to
 assist with coding the numerical examples and with drafting and formatting the manuscript. After using
 these tools, the author reviewed, edited and verified the content as needed, and takes full
 responsibility for the accuracy, integrity and content of the published article.
 
-\section*{Data availability statement}
-The data and code that support the findings of this study are openly available. The implementation,
-the tests and the scripts that produce every table and figure are at \repo; the version used in this paper is the GitHub release v1.2 (\archive). Dependencies are listed in
-\texttt{requirements.txt} (CPU) and \texttt{requirements-gpu.txt} (GPU). All data are generated by these
-scripts; the stored results (\texttt{results/*.json}) and the generated tables are part of the release.
+\bmhead{Ethics approval}
+Not applicable.
 
-\appendix
+\begin{appendices}
 
 %==========================================================================
 \section{The three-term identity}\label{app:identity}
@@ -628,7 +634,7 @@ slope,
 and symmetrically at the right end. The matrix $\mathbf A$ has positive entries and is strictly diagonally dominant
 by columns, so it is always invertible. The collocation problem $s''(m_k)=f(m_k)$ has a unique solution if a
 value is prescribed at one or both ends; if the slope vanishes at both ends, it is solvable if and only if
-$\sum_kh_kf(m_k)=0$, and unique up to a constant (Result~1 of the Supplementary Material).
+$\sum_kh_kf(m_k)=0$, and unique up to a constant (Result~1 of Online Resource~1).
 
 Slopes follow by summing the cell values of $u''$. With the left-end slope
 $\sigma_0=2(U_1-g_0)/h_1-c_1h_1/4$ (zero for a zero-slope end),
@@ -650,8 +656,7 @@ $r$ a scalar auxiliary variable~\cite{shen2018scalar}. The stabilized SAV-BDF2 s
 where $\bar{\mathbf b}=f(\bar{\mathbf u})/\sqrt{E_1(\bar{\mathbf u})+C}$ is the scaled nonlinearity, $f(u)=u^3-u$ applied entrywise,
 $E_1(\mathbf u)=\langle\frac14(\mathbf u^2-1)^2,1\rangle_h$, $C>0$, and $S\ge0$ a stabilization constant. On a uniform
 grid, for every time step and every $S\ge0$, the scheme has a unique solution, the Cahn--Hilliard scheme
-conserves the discrete mass exactly, and a modified energy never increases (Result~5 of the Supplementary
-Material). Algorithm~2 lists one step.
+conserves the discrete mass exactly, and a modified energy never increases (Result~5 of Online Resource~1). Algorithm~2 lists one step.
 
 \begin{algorithm}[t]\small\hrule\smallskip
 \noindent\textbf{Algorithm 2: one SAV-BDF2 time step} (\texttt{ihaar/phasefield.py}).
@@ -665,38 +670,37 @@ Stored from previous steps: $\hat{\mathbf u}^n$, $\hat{\mathbf u}^{n-1}$, $\math
 \smallskip\hrule
 \end{algorithm}
 
-\begin{thebibliography}{99}
-\bibitem{chen1997haar} C.F. Chen, C.H. Hsiao, Haar wavelet method for solving lumped and distributed-parameter systems, IEE Proc. Control Theory Appl. 144 (1997) 87--94.
-\bibitem{lepik2005numerical} \"U. Lepik, Numerical solution of differential equations using Haar wavelets, Math. Comput. Simul. 68 (2005) 127--143.
-\bibitem{lepik2011solving} \"U. Lepik, Solving PDEs with the aid of two-dimensional Haar wavelets, Comput. Math. Appl. 61 (2011) 1873--1879.
-\bibitem{lepik2014book} \"U. Lepik, H. Hein, Haar Wavelets: With Applications, Springer, Cham, 2014.
-\bibitem{majak2015accuracy} J. Majak, B. Shvartsman, K. Karjust, M. Mikola, A. Haavaj\~oe, M. Pohlak, On the accuracy of the Haar wavelet discretization method, Compos. B Eng. 80 (2015) 321--327.
-\bibitem{majak2015convergence} J. Majak, B.S. Shvartsman, M. Kirs, M. Pohlak, H. Herranen, Convergence theorem for the Haar wavelet based discretization method, Compos. Struct. 126 (2015) 227--232.
-\bibitem{majak2018higher} J. Majak, M. Pohlak, K. Karjust, M. Eerme, J. Kurnitski, B.S. Shvartsman, New higher order Haar wavelet method: Application to FGM structures, Compos. Struct. 201 (2018) 72--78.
-\bibitem{ratas2021solving} M. Ratas, J. Majak, A. Salupere, Solving nonlinear boundary value problems using the higher order Haar wavelet method, Mathematics 9 (2021) 2809.
-\bibitem{dubeau2004nonuniform} F. Dubeau, S. Elmejdani, R. Ksantini, Non-uniform Haar wavelets, Appl. Math. Comput. 159 (2004) 675--693.
-\bibitem{lepik2008nonuniform} \"U. Lepik, Solving integral and differential equations by the aid of non-uniform Haar wavelets, Appl. Math. Comput. 198 (2008) 326--332.
-\bibitem{oruc2019nonuniform} \"O. Oru\c{c}, A non-uniform Haar wavelet method for numerically solving two-dimensional convection-dominated equations and two-dimensional near singular elliptic equations, Comput. Math. Appl. 77 (2019) 1799--1820.
-\bibitem{houstis1988quadratic} E.N. Houstis, C.C. Christara, J.R. Rice, Quadratic-spline collocation methods for two-point boundary value problems, Int. J. Numer. Methods Eng. 26 (1988) 935--952.
-\bibitem{christara1994quadratic} C.C. Christara, Quadratic spline collocation methods for elliptic partial differential equations, BIT 34 (1994) 33--61.
-\bibitem{christara2006optimal} C.C. Christara, K.S. Ng, Optimal quadratic and cubic spline collocation on nonuniform partitions, Computing 76 (2006) 227--257.
-\bibitem{christara2006adaptive} C.C. Christara, K.S. Ng, Adaptive techniques for spline collocation, Computing 76 (2006) 259--277.
-\bibitem{christara2002fast} C.C. Christara, K.S. Ng, Fast Fourier transform solvers and preconditioners for quadratic spline collocation, BIT 42 (2002) 702--739.
-\bibitem{auricchio2010isogeometric} F. Auricchio, L. Beir\~ao da Veiga, T.J.R. Hughes, A. Reali, G. Sangalli, Isogeometric collocation methods, Math. Models Methods Appl. Sci. 20 (2010) 2075--2107.
-\bibitem{schillinger2013isogeometric} D. Schillinger, J.A. Evans, A. Reali, M.A. Scott, T.J.R. Hughes, Isogeometric collocation: Cost comparison with Galerkin methods and extension to adaptive hierarchical NURBS discretizations, Comput. Methods Appl. Mech. Engrg. 267 (2013) 170--232.
-\bibitem{delorenzis2015isogeometric} L. De Lorenzis, J.A. Evans, T.J.R. Hughes, A. Reali, Isogeometric collocation: Neumann boundary conditions and contact, Comput. Methods Appl. Mech. Engrg. 284 (2015) 21--54.
-\bibitem{lynch1964direct} R.E. Lynch, J.R. Rice, D.H. Thomas, Direct solution of partial difference equations by tensor product methods, Numer. Math. 6 (1964) 185--199.
-\bibitem{bartels1972solution} R.H. Bartels, G.W. Stewart, Solution of the matrix equation $AX+XB=C$, Commun. ACM 15 (1972) 820--826.
-\bibitem{sangalli2016isogeometric} G. Sangalli, M. Tani, Isogeometric preconditioners based on fast solvers for the Sylvester equation, SIAM J. Sci. Comput. 38 (2016) A3644--A3671.
-\bibitem{shen2018scalar} J. Shen, J. Xu, J. Yang, The scalar auxiliary variable (SAV) approach for gradient flows, J. Comput. Phys. 353 (2018) 407--416.
-\bibitem{gantmacher2002oscillation} F.R. Gantmacher, M.G. Krein, Oscillation Matrices and Kernels and Small Vibrations of Mechanical Systems, revised ed., AMS Chelsea Publishing, Providence, RI, 2002.
-\bibitem{dorfler1996convergent} W. D\"orfler, A convergent adaptive algorithm for Poisson's equation, SIAM J. Numer. Anal. 33 (1996) 1106--1124.
-\bibitem{williams1952stress} M.L. Williams, Stress singularities resulting from various boundary conditions in angular corners of plates in extension, J. Appl. Mech. 19 (1952) 526--528.
-\bibitem{dyksen1987tensor} W.R. Dyksen, Tensor product generalized ADI methods for separable elliptic problems, SIAM J. Numer. Anal. 24 (1987) 59--76.
-\bibitem{sun1999spectral} W. Sun, Spectral analysis of Hermite cubic spline collocation systems, SIAM J. Numer. Anal. 36 (1999) 1962--1975.
-\bibitem{bialecki1995matrix} B. Bialecki, G. Fairweather, Matrix decomposition algorithms in orthogonal spline collocation for separable elliptic boundary value problems, SIAM J. Sci. Comput. 16 (1995) 330--347.
-\bibitem{bialecki2011matrix} B. Bialecki, G. Fairweather, A. Karageorghis, Matrix decomposition algorithms for elliptic boundary value problems: a survey, Numer. Algorithms 56 (2011) 253--295.
-\bibitem{fallat2011totally} S.M. Fallat, C.R. Johnson, Totally Nonnegative Matrices, Princeton University Press, Princeton, NJ, 2011.
-\end{thebibliography}
+\end{appendices}
 
+\begin{thebibliography}{29}
+\bibitem{chen1997haar} Chen CF, Hsiao CH (1997) Haar wavelet method for solving lumped and distributed-parameter systems. IEE Proc Control Theory Appl 144:87--94
+\bibitem{lepik2005numerical} Lepik \"U (2005) Numerical solution of differential equations using Haar wavelets. Math Comput Simul 68:127--143
+\bibitem{lepik2011solving} Lepik \"U (2011) Solving PDEs with the aid of two-dimensional Haar wavelets. Comput Math Appl 61:1873--1879
+\bibitem{lepik2014book} Lepik \"U, Hein H (2014) Haar wavelets: with applications. Springer, Cham
+\bibitem{majak2015accuracy} Majak J, Shvartsman B, Karjust K, Mikola M, Haavaj\~oe A, Pohlak M (2015) On the accuracy of the Haar wavelet discretization method. Compos B Eng 80:321--327
+\bibitem{majak2015convergence} Majak J, Shvartsman BS, Kirs M, Pohlak M, Herranen H (2015) Convergence theorem for the Haar wavelet based discretization method. Compos Struct 126:227--232
+\bibitem{majak2018higher} Majak J, Pohlak M, Karjust K, Eerme M, Kurnitski J, Shvartsman BS (2018) New higher order Haar wavelet method: application to FGM structures. Compos Struct 201:72--78
+\bibitem{ratas2021solving} Ratas M, Majak J, Salupere A (2021) Solving nonlinear boundary value problems using the higher order Haar wavelet method. Mathematics 9:2809
+\bibitem{dubeau2004nonuniform} Dubeau F, Elmejdani S, Ksantini R (2004) Non-uniform Haar wavelets. Appl Math Comput 159:675--693
+\bibitem{lepik2008nonuniform} Lepik \"U (2008) Solving integral and differential equations by the aid of non-uniform Haar wavelets. Appl Math Comput 198:326--332
+\bibitem{oruc2019nonuniform} Oru\c{c} \"O (2019) A non-uniform Haar wavelet method for numerically solving two-dimensional convection-dominated equations and two-dimensional near singular elliptic equations. Comput Math Appl 77:1799--1820
+\bibitem{houstis1988quadratic} Houstis EN, Christara CC, Rice JR (1988) Quadratic-spline collocation methods for two-point boundary value problems. Int J Numer Methods Eng 26:935--952
+\bibitem{christara1994quadratic} Christara CC (1994) Quadratic spline collocation methods for elliptic partial differential equations. BIT 34:33--61
+\bibitem{christara2006optimal} Christara CC, Ng KS (2006) Optimal quadratic and cubic spline collocation on nonuniform partitions. Computing 76:227--257
+\bibitem{auricchio2010isogeometric} Auricchio F, Beir\~ao da Veiga L, Hughes TJR, Reali A, Sangalli G (2010) Isogeometric collocation methods. Math Models Methods Appl Sci 20:2075--2107
+\bibitem{schillinger2013isogeometric} Schillinger D, Evans JA, Reali A, Scott MA, Hughes TJR (2013) Isogeometric collocation: cost comparison with Galerkin methods and extension to adaptive hierarchical NURBS discretizations. Comput Methods Appl Mech Eng 267:170--232
+\bibitem{lynch1964direct} Lynch RE, Rice JR, Thomas DH (1964) Direct solution of partial difference equations by tensor product methods. Numer Math 6:185--199
+\bibitem{sangalli2016isogeometric} Sangalli G, Tani M (2016) Isogeometric preconditioners based on fast solvers for the Sylvester equation. SIAM J Sci Comput 38:A3644--A3671
+\bibitem{dyksen1987tensor} Dyksen WR (1987) Tensor product generalized ADI methods for separable elliptic problems. SIAM J Numer Anal 24:59--76
+\bibitem{sun1999spectral} Sun W (1999) Spectral analysis of Hermite cubic spline collocation systems. SIAM J Numer Anal 36:1962--1975
+\bibitem{bialecki1995matrix} Bialecki B, Fairweather G (1995) Matrix decomposition algorithms in orthogonal spline collocation for separable elliptic boundary value problems. SIAM J Sci Comput 16:330--347
+\bibitem{bialecki2011matrix} Bialecki B, Fairweather G, Karageorghis A (2011) Matrix decomposition algorithms for elliptic boundary value problems: a survey. Numer Algorithms 56:253--295
+\bibitem{christara2002fast} Christara CC, Ng KS (2002) Fast Fourier transform solvers and preconditioners for quadratic spline collocation. BIT 42:702--739
+\bibitem{delorenzis2015isogeometric} De Lorenzis L, Evans JA, Hughes TJR, Reali A (2015) Isogeometric collocation: Neumann boundary conditions and contact. Comput Methods Appl Mech Eng 284:21--54
+\bibitem{gantmacher2002oscillation} Gantmacher FR, Krein MG (2002) Oscillation matrices and kernels and small vibrations of mechanical systems, rev edn. AMS Chelsea Publishing, Providence, RI
+\bibitem{shen2018scalar} Shen J, Xu J, Yang J (2018) The scalar auxiliary variable (SAV) approach for gradient flows. J Comput Phys 353:407--416
+\bibitem{dorfler1996convergent} D\"orfler W (1996) A convergent adaptive algorithm for Poisson's equation. SIAM J Numer Anal 33:1106--1124
+\bibitem{bartels1972solution} Bartels RH, Stewart GW (1972) Solution of the matrix equation $AX+XB=C$. Commun ACM 15:820--826
+\bibitem{williams1952stress} Williams ML (1952) Stress singularities resulting from various boundary conditions in angular corners of plates in extension. J Appl Mech 19:526--528
+\end{thebibliography}
 \end{document}
