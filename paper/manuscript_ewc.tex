@@ -36,6 +36,13 @@
 
 \maketitle
 
+\bmhead{Article Highlights}
+\begin{itemize}
+\item Fast solvers for Haar wavelet collocation now work on any graded or adaptively refined grid.
+\item Automatic refinement captures stress singularities at corners with few unknowns.
+\item Thin material interfaces are resolved with a few grid points and run efficiently on GPUs.
+\end{itemize}
+
 \linenumbers
 \modulolinenumbers[5]
 
@@ -130,8 +137,8 @@ This section derives the one-dimensional operators, states their spectral proper
 %
 \begin{figure}
 \centering
-\includegraphics{Method-Pipeline}
-\caption{From the grid to the solution. The one-dimensional operators are assembled from two tridiagonal matrices; their real eigendecomposition, which exists on any grid, turns the multidimensional problem into dense matrix products.}\label{fig:Pipeline}
+\includegraphics{Figures/Method-Pipeline}
+\caption{From the grid to the solution. The one-dimensional operators are assembled from two tridiagonal matrices; their real eigendecomposition, which exists on any grid, turns the multidimensional problem into dense matrix products}\label{fig:Pipeline}
 \end{figure}
 %
 
@@ -183,15 +190,15 @@ On uniform grids $\mathbf{D}_2$ is symmetric, and \eqref{eq:Spectrum} is easy to
 \centering
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=\textwidth]{Spectrum-Grid}\\
+\includegraphics[width=\textwidth]{Figures/Spectrum-Grid}\\
 (a)
 \end{minipage}\hfill
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=\textwidth]{Spectrum-Eigenvalues}\\
+\includegraphics[width=\textwidth]{Figures/Spectrum-Eigenvalues}\\
 (b)
 \end{minipage}
-\caption{Eigenvalues of $\mathbf{D}_2$ on a strongly non-uniform grid with $N=48$ cells. (a) Cell sizes. (b) Eigenvalues for both types of end condition; all computed eigenvalues are real, distinct and nonpositive.}\label{fig:Spectrum}
+\caption{Eigenvalues of $\mathbf{D}_2$ on a strongly non-uniform grid with $N=48$ cells. (a) Cell sizes. (b) Eigenvalues for both types of end condition; all computed eigenvalues are real, distinct and nonpositive}\label{fig:Spectrum}
 \end{figure}
 %
 
@@ -274,8 +281,8 @@ To verify the convergence order and measure the cost of the solvers, we use two 
 %
 \begin{figure}
 \centering
-\includegraphics{Verification-Setup}
-\caption{Manufactured problems of Example~1 on the unit square. (a) Prescribed values, shown on a Chebyshev-graded grid. (b) Zero slopes, on a uniform grid.}\label{fig:VerificationSetup}
+\includegraphics{Figures/Verification-Setup}
+\caption{Manufactured problems of Example~1 on the unit square. (a) Prescribed values, shown on a Chebyshev-graded grid. (b) Zero slopes, on a uniform grid}\label{fig:VerificationSetup}
 \end{figure}
 %
 
@@ -287,15 +294,15 @@ Figure~\ref{fig:Verification}(b) shows the practical gain over classical HWCM. O
 \centering
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=\textwidth]{Verification-Error}\\
+\includegraphics[width=\textwidth]{Figures/Verification-Error}\\
 (a)
 \end{minipage}\hfill
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=\textwidth]{Verification-Cost}\\
+\includegraphics[width=\textwidth]{Figures/Verification-Cost}\\
 (b)
 \end{minipage}
-\caption{Verification and cost for Example~1. (a) Maximum nodal error versus cells per direction. (b) Wall time of one solve with $N^2$ unknowns for the classical dense HWCM system, the Bartels--Stewart algorithm, fast diagonalization and the cosine transform (data in Tables~S21 and~S23).}\label{fig:Verification}
+\caption{Verification and cost for Example~1. (a) Maximum nodal error versus cells per direction. (b) Wall time of one solve with $N^2$ unknowns for the classical dense HWCM system, the Bartels--Stewart algorithm, fast diagonalization and the cosine transform (data in Tables~S21 and~S23)}\label{fig:Verification}
 \end{figure}
 %
 
@@ -311,8 +318,8 @@ This example tests the adaptive elastostatic solver on a stress singularity. The
 %
 \begin{figure}
 \centering
-\includegraphics{Corner-Geometry}
-\caption{Geometry and boundary conditions of Example~2. The unit square is cut from a wedge of opening $\omega$ (here $3\pi/2$) whose apex $P$ lies at the end of the traction-free face; $\mathbf{u}^{\mathrm{ex}}$ is the exact field. Stresses are plotted along the dashed line.}\label{fig:CornerGeometry}
+\includegraphics{Figures/Corner-Geometry}
+\caption{Geometry and boundary conditions of Example~2. The unit square is cut from a wedge of opening $\omega$ (here $3\pi/2$) whose apex $P$ lies at the end of the traction-free face; $\mathbf{u}^{\mathrm{ex}}$ is the exact field. Stresses are plotted along the dashed line}\label{fig:CornerGeometry}
 \end{figure}
 %
 
@@ -322,20 +329,20 @@ Uniform grids converge slowly, like $n^{-\lambda/2}$, and reach a relative $H^1$
 \centering
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=\textwidth]{Corner-Error}\\
+\includegraphics[width=\textwidth]{Figures/Corner-Error}\\
 (a)
 \end{minipage}\hfill
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=\textwidth]{Corner-Grid}\\
+\includegraphics[width=\textwidth]{Figures/Corner-Grid}\\
 (b)
 \end{minipage}\\[6pt]
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=\textwidth]{Corner-CellSize}\\
+\includegraphics[width=\textwidth]{Figures/Corner-CellSize}\\
 (c)
 \end{minipage}
-\caption{Results of Example~2 with $\omega=3\pi/2$ and $\nu=0.3$. (a) Relative $H^1$ error versus number of unknowns $n$ for uniform and automatic refinement, with the scaled indicator. (b) Grid after 12 refinement cycles; the red edge is the traction-free face, and the dot marks $P$. (c) Cell size versus distance to $P$ on the grid of (b).}\label{fig:Corner}
+\caption{Results of Example~2 with $\omega=3\pi/2$ and $\nu=0.3$. (a) Relative $H^1$ error versus number of unknowns $n$ for uniform and automatic refinement, with the scaled indicator. (b) Grid after 12 refinement cycles; the red edge is the traction-free face, and the dot marks $P$. (c) Cell size versus distance to $P$ on the grid of (b)}\label{fig:Corner}
 \end{figure}
 %
 
@@ -345,20 +352,20 @@ Figure~\ref{fig:CornerStress} shows the computed stress field on the adapted gri
 \centering
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=\textwidth]{Corner-Stress}\\
+\includegraphics[width=\textwidth]{Figures/Corner-Stress}\\
 (a)
 \end{minipage}\hfill
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=\textwidth]{Corner-StressZoom}\\
+\includegraphics[width=\textwidth]{Figures/Corner-StressZoom}\\
 (b)
 \end{minipage}\\[6pt]
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=\textwidth]{Corner-StressLine}\\
+\includegraphics[width=\textwidth]{Figures/Corner-StressLine}\\
 (c)
 \end{minipage}
-\caption{Von Mises stress in Example~2, computed on the grid of Fig.~\ref{fig:Corner}(b). (a) Whole domain, logarithmic color scale; the color range is cut at the 99th percentile, so the peak at $P$ shows in yellow. (b) Zoom at $P$, with the grid lines. (c) Values along the $45^\circ$ line of Fig.~\ref{fig:CornerGeometry} versus distance to $P$, with the exact field.}\label{fig:CornerStress}
+\caption{Von Mises stress in Example~2, computed on the grid of Fig.~\ref{fig:Corner}(b). (a) Whole domain, logarithmic color scale; the color range is cut at the 99th percentile, so the peak at $P$ shows in yellow. (b) Zoom at $P$, with the grid lines. (c) Values along the $45^\circ$ line of Fig.~\ref{fig:CornerGeometry} versus distance to $P$, with the exact field}\label{fig:CornerStress}
 \end{figure}
 %
 
@@ -366,8 +373,8 @@ We repeated the test for four wedge openings between $1.25\pi$ and $1.95\pi$, fo
 %
 \begin{figure}
 \centering
-\includegraphics[width=\textwidth]{Adaptivity-Cases}
-\caption{Automatic refinement for six further configurations of Example~2: wedges of opening $\omega$ (top row and bottom left), two singular points on the traction-free face, and a boundary layer. Relative $H^1$ error versus unknowns for the Haar-detail indicator and for refinement by the true error (oracle), with the uniform $128\times128$ grid for comparison (data in Table~S16).}\label{fig:Adaptivity}
+\includegraphics[width=\textwidth]{Figures/Adaptivity-Cases}
+\caption{Automatic refinement for six further configurations of Example~2: wedges of opening $\omega$ (top row and bottom left), two singular points on the traction-free face, and a boundary layer. Relative $H^1$ error versus unknowns for the Haar-detail indicator and for refinement by the true error (oracle), with the uniform $128\times128$ grid for comparison (data in Table~S16)}\label{fig:Adaptivity}
 \end{figure}
 %
 
@@ -379,40 +386,7 @@ To put the results in context, we solved the same problem with biquadratic ($Q_2
 \centering
 \small
 \caption{HWCM versus $Q_2$ finite elements on identical grids in Example~2 (every third refinement cycle). Memory counts operators, factorizations and Krylov vectors.}\label{table:Q2}
-\begin{tabular}{rr c ccc}
-\multicolumn{6}{c}{\makebox[0pt]{\parbox[b]{0.9\textwidth}{\centering \textit{(a) HWCM: GMRES with the FDM preconditioner}}}}\\[2pt]
-\toprule
-cycle & unknowns & $e_{H^1}$ & setup [s] & solve [s] & memory [MB]\\
-\midrule
-0 & 144 & $1.23{\times}10^{-1}$ & 0.00 & 0.00 & 4.6\\
-3 & 280 & $6.68{\times}10^{-2}$ & 0.00 & 0.00 & 4.7\\
-6 & 532 & $3.22{\times}10^{-2}$ & 0.00 & 0.00 & 4.8\\
-9 & 1550 & $1.05{\times}10^{-2}$ & 0.00 & 0.01 & 5.6\\
-12 & 4982 & $3.42{\times}10^{-3}$ & 0.00 & 0.01 & 8.2\\
-15 & 16182 & $1.11{\times}10^{-3}$ & 0.01 & 0.03 & 16.6\\
-18 & 48960 & $3.59{\times}10^{-4}$ & 0.07 & 0.10 & 41.3\\
-21 & 149008 & $1.17{\times}10^{-4}$ & 0.21 & 0.19 & 116.6\\
-22 & 215644 & $8.03{\times}10^{-5}$ & 0.31 & 0.35 & 166.8\\
-\bottomrule
-\end{tabular}
-
-\medskip
-\begin{tabular}{r c cccc}
-\multicolumn{6}{c}{\makebox[0pt]{\parbox[b]{0.9\textwidth}{\centering \textit{(b) $Q_2$ finite elements on the same grids, same cycles (rows) as in (a): CG with the FDM preconditioner, and sparse direct solve}}}}\\[2pt]
-\toprule
-unknowns & $e_{H^1}$ & assembly [s] & CG [s] & memory [MB] & direct [s]\\
-\midrule
-480 & $7.22{\times}10^{-2}$ & 0.00 & 0.00 & 0.2 & 0.00\\
-988 & $5.39{\times}10^{-2}$ & 0.01 & 0.00 & 0.3 & 0.00\\
-1944 & $2.61{\times}10^{-2}$ & 0.01 & 0.00 & 0.7 & 0.01\\
-5880 & $8.43{\times}10^{-3}$ & 0.01 & 0.01 & 2.0 & 0.04\\
-19344 & $2.73{\times}10^{-3}$ & 0.04 & 0.03 & 6.8 & 0.26\\
-63664 & $8.80{\times}10^{-4}$ & 0.13 & 0.07 & 22.7 & 1.76\\
-193980 & $2.84{\times}10^{-4}$ & 0.44 & 0.17 & 69.4 & 11.18\\
-592780 & $9.21{\times}10^{-5}$ & 1.45 & 0.57 & 212.6 & --\\
-858676 & $6.33{\times}10^{-5}$ & 2.15 & 1.04 & 308.2 & --\\
-\bottomrule
-\end{tabular}
+\input{tables/t_q2.tex}
 \end{table}
 %
 
@@ -422,15 +396,15 @@ We also preconditioned $Q_2$ with smoothed-aggregation algebraic multigrid (AMG,
 \centering
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=\textwidth]{Q2-Error}\\
+\includegraphics[width=\textwidth]{Figures/Q2-Error}\\
 (a)
 \end{minipage}\hfill
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=\textwidth]{Q2-Time}\\
+\includegraphics[width=\textwidth]{Figures/Q2-Time}\\
 (b)
 \end{minipage}
-\caption{HWCM versus $Q_2$ finite elements on identical grids in Example~2. (a) Error versus number of unknowns. (b) Solve time versus error for HWCM and for $Q_2$ with four solvers (converged solves only).}\label{fig:Q2}
+\caption{HWCM versus $Q_2$ finite elements on identical grids in Example~2. (a) Error versus number of unknowns. (b) Solve time versus error for HWCM and for $Q_2$ with four solvers (converged solves only)}\label{fig:Q2}
 \end{figure}
 %
 
@@ -440,8 +414,8 @@ This example asks how many nodes a diffuse interface needs. All four tests run o
 %
 \begin{figure}
 \centering
-\includegraphics{PhaseField-Setups}
-\caption{Initial states of Example~3 on the unit square. (a) Planar interface. (b) Allen--Cahn circle of radius $R_0=0.3$. (c) Allen--Cahn six-fold star. (d) Cahn--Hilliard random mixture. Gray marks $u>0$.}\label{fig:PhaseFieldSetups}
+\includegraphics{Figures/PhaseField-Setups}
+\caption{Initial states of Example~3 on the unit square. (a) Planar interface. (b) Allen--Cahn circle of radius $R_0=0.3$. (c) Allen--Cahn six-fold star. (d) Cahn--Hilliard random mixture. Gray marks $u>0$}\label{fig:PhaseFieldSetups}
 \end{figure}
 %
 
@@ -449,8 +423,8 @@ For the planar interface with $\varepsilon=0.01$, the steady states of five oper
 %
 \begin{figure}
 \centering
-\includegraphics[width=0.485\textwidth]{Interface-Comparison}
-\caption{Planar interface in Example~3 ($\varepsilon=0.01$): maximum nodal error versus nodes per interface width $\sqrt{2}\,\varepsilon$ for five operators within the same solver.}\label{fig:Interface}
+\includegraphics[width=0.485\textwidth]{Figures/Interface-Comparison}
+\caption{Planar interface in Example~3 ($\varepsilon=0.01$): maximum nodal error versus nodes per interface width $\sqrt{2}\,\varepsilon$ for five operators within the same solver}\label{fig:Interface}
 \end{figure}
 %
 
@@ -466,15 +440,15 @@ The computed rate on $256^2$ nodes deviates from \eqref{eq:Circle} by 0.4\%, and
 \centering
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=\textwidth]{Circle-Radius}\\
+\includegraphics[width=\textwidth]{Figures/Circle-Radius}\\
 (a)
 \end{minipage}\hfill
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=\textwidth]{Circle-Energy}\\
+\includegraphics[width=\textwidth]{Figures/Circle-Energy}\\
 (b)
 \end{minipage}
-\caption{Allen--Cahn shrinking circle in Example~3 ($\varepsilon=0.02$, $\Delta t=0.05$). (a) Squared radius versus time, with the sharp-interface law \eqref{eq:Circle}. (b) Discrete energy.}\label{fig:Circle}
+\caption{Allen--Cahn shrinking circle in Example~3 ($\varepsilon=0.02$, $\Delta t=0.05$). (a) Squared radius versus time, with the sharp-interface law \eqref{eq:Circle}. (b) Discrete energy}\label{fig:Circle}
 \end{figure}
 %
 
@@ -484,37 +458,27 @@ The six-fold Allen--Cahn star with $\varepsilon=0.004$ evolves under curvature f
 \centering
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=\textwidth]{Star-LevelSets}\\
+\includegraphics[width=\textwidth]{Figures/Star-LevelSets}\\
 (a)
 \end{minipage}\hfill
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=0.8\textwidth]{Star-Tip}\\
+\includegraphics[width=0.8\textwidth]{Figures/Star-Tip}\\
 (b)
 \end{minipage}\\[6pt]
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=0.9\textwidth]{Star-Gradient}\\
+\includegraphics[width=0.9\textwidth]{Figures/Star-Gradient}\\
 (c)
 \end{minipage}
-\caption{Allen--Cahn star in Example~3 ($\varepsilon=0.004$) at $t=120$. (a) Zero level sets of the reference and of the $256^2$ solutions, and the initial interface. (b) Zoom at a tip, with the $256^2$ grid nodes. (c) Gradient magnitude of the reference solution.}\label{fig:Star}
+\caption{Allen--Cahn star in Example~3 ($\varepsilon=0.004$) at $t=120$. (a) Zero level sets of the reference and of the $256^2$ solutions, and the initial interface. (b) Zoom at a tip, with the $256^2$ grid nodes. (c) Gradient magnitude of the reference solution}\label{fig:Star}
 \end{figure}
 %
 \begin{table}
 \centering
 \small
 \caption{Allen--Cahn star in Example~3 ($\varepsilon=0.004$): maximum nodal error and area error against the $1024^2$ reference, and cost per step.}\label{table:Star}
-\begin{tabular}{ll ccc}
-\toprule
-grid & operator & max nodal error & area error & ms per step\\
-\midrule
-$256^2$ & $\mathbf D_2$ & $1.36{\times}10^{-1}$ & $2.43{\times}10^{-4}$ & 1.5\\
-$256^2$ & $\mathbf D_2^{(4)}$ & $5.27{\times}10^{-2}$ & $6.07{\times}10^{-5}$ & 1.5\\
-$512^2$ & $\mathbf D_2$ & $4.12{\times}10^{-2}$ & $6.88{\times}10^{-5}$ & 9.0\\
-$512^2$ & $\mathbf D_2^{(4)}$ & $2.63{\times}10^{-3}$ & $4.23{\times}10^{-6}$ & 9.2\\
-$1024^2$ (reference) & $\mathbf D_2^{(4)}$ & -- & -- & 93\\
-\bottomrule
-\end{tabular}
+\input{tables/t_star.tex}
 \end{table}
 %
 
@@ -524,40 +488,40 @@ The most demanding test is Cahn--Hilliard with $\varepsilon=0.0015$ on $1024^2$ 
 \centering
 \begin{minipage}[t]{0.32\textwidth}
 \centering
-\includegraphics[width=\textwidth]{CH-Snapshot0}\\
+\includegraphics[width=\textwidth]{Figures/CH-Snapshot0}\\
 (a)
 \end{minipage}\hfill
 \begin{minipage}[t]{0.32\textwidth}
 \centering
-\includegraphics[width=\textwidth]{CH-Snapshot1}\\
+\includegraphics[width=\textwidth]{Figures/CH-Snapshot1}\\
 (b)
 \end{minipage}\hfill
 \begin{minipage}[t]{0.32\textwidth}
 \centering
-\includegraphics[width=\textwidth]{CH-Snapshot2}\\
+\includegraphics[width=\textwidth]{Figures/CH-Snapshot2}\\
 (c)
 \end{minipage}\\[6pt]
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=0.75\textwidth]{CH-Zoom}\\
+\includegraphics[width=0.75\textwidth]{Figures/CH-Zoom}\\
 (d)
 \end{minipage}\hfill
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=0.85\textwidth]{CH-Gradient}\\
+\includegraphics[width=0.85\textwidth]{Figures/CH-Gradient}\\
 (e)
 \end{minipage}\\[6pt]
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=\textwidth]{CH-Energy}\\
+\includegraphics[width=\textwidth]{Figures/CH-Energy}\\
 (f)
 \end{minipage}\hfill
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=\textwidth]{CH-Profile}\\
+\includegraphics[width=\textwidth]{Figures/CH-Profile}\\
 (g)
 \end{minipage}
-\caption{Thin-interface Cahn--Hilliard test in Example~3 ($\varepsilon=0.0015$, $1024^2$ nodes). (a)--(c) Order parameter at $t=0.0003$, $0.0033$ and $0.0333$; the box in (c) marks the region shown in (d). (d) Zoom in which each square is one node. (e) Gradient magnitude at the final time. (f) Discrete energy. (g) Nodal values along a grid line crossing an interface, with the profile \eqref{eq:Profile}.}\label{fig:CH}
+\caption{Thin-interface Cahn--Hilliard test in Example~3 ($\varepsilon=0.0015$, $1024^2$ nodes). (a)--(c) Order parameter at $t=0.0003$, $0.0033$ and $0.0333$; the box in (c) marks the region shown in (d). (d) Zoom in which each square is one node. (e) Gradient magnitude at the final time. (f) Discrete energy. (g) Nodal values along a grid line crossing an interface, with the profile \eqref{eq:Profile}}\label{fig:CH}
 \end{figure}
 %
 
@@ -567,20 +531,20 @@ Figure~\ref{fig:Surfaces} shows the final states of the two thin-interface compu
 \centering
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=\textwidth]{Surface-Star}\\
+\includegraphics[width=\textwidth]{Figures/Surface-Star}\\
 (a)
 \end{minipage}\hfill
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=\textwidth]{Surface-StarTip}\\
+\includegraphics[width=\textwidth]{Figures/Surface-StarTip}\\
 (b)
 \end{minipage}\\[6pt]
 \begin{minipage}[t]{0.485\textwidth}
 \centering
-\includegraphics[width=\textwidth]{Surface-CH}\\
+\includegraphics[width=\textwidth]{Figures/Surface-CH}\\
 (c)
 \end{minipage}
-\caption{Final states of Example~3 as surfaces. (a) Allen--Cahn star at $t=120$ ($1024^2$ reference, every fourth node shown). (b) Zoom at a tip of (a), every node shown. (c) Cahn--Hilliard test at the final time in the window $[0.44,0.52]^2$, which contains the zoom of Fig.~\ref{fig:CH}(d), every node shown.}\label{fig:Surfaces}
+\caption{Final states of Example~3 as surfaces. (a) Allen--Cahn star at $t=120$ ($1024^2$ reference, every fourth node shown). (b) Zoom at a tip of (a), every node shown. (c) Cahn--Hilliard test at the final time in the window $[0.44,0.52]^2$, which contains the zoom of Fig.~\ref{fig:CH}(d), every node shown}\label{fig:Surfaces}
 \end{figure}
 %
 
@@ -709,6 +673,6 @@ The inner products in Algorithm~\ref{alg:SAV} are evaluated in the orthonormal t
 
 \end{appendices}
 
-\bibliography{manuscript}
+\bibliography{manuscript_ewc}
 
 \end{document}

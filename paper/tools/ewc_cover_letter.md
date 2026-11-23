@@ -1,13 +1,13 @@
 [Date]
 
 The Editor
-*Computational Mechanics*
+*Engineering with Computers*
 
 Dear Editor,
 
 Please consider the enclosed manuscript, **"Fast solvers on arbitrary grids for Haar wavelet collocation:
-adaptive elastostatics and sharp-interface phase-field computations"**, for publication in *Computational
-Mechanics* as an Original Paper.
+adaptive elastostatics and sharp-interface phase-field computations"**, for publication in *Engineering with
+Computers* as an Original Article.
 
 The Haar wavelet collocation method (HWCM) is widely used in computational mechanics, for beams, plates,
 shells and functionally graded structures, because it is simple to derive and to program. In two and three

@@ -1,4 +1,4 @@
-"""Create paper/submission_cm/: self-contained Computational Mechanics submission (flat files, tables inlined,
+"""Create paper/submission_ewc/: self-contained Engineering with Computers submission (flat files, tables inlined,
 figures copied, cover letter) and latex_source.zip with the LaTeX sources, figures and the Springer Nature
 template files for upload. The article uses the Springer Nature LaTeX template (sn-jnl.cls, December 2024
 version 3.1, single column, sn-mathphys-num), which is not part of TeX Live/MiKTeX; the class and the .bst
@@ -6,7 +6,7 @@ file are kept in tools/sn/ and copied next to the sources. The Supplementary Mat
 Online Resource 1 (ESM_1.pdf, compiled from ESM_1.tex). A compiled cover_letter.pdf is kept."""
 import datetime, os, re, shutil, subprocess, zipfile
 os.chdir(os.path.join(os.path.dirname(__file__), ".."))
-out = "submission_cm"
+out = "submission_ewc"
 os.makedirs(out, exist_ok=True)   # emptied file by file: the folder itself may be locked on Windows
 for f in os.listdir(out):
     if f != "cover_letter.pdf":
@@ -51,9 +51,9 @@ def flatten(src, dst):
     return sorted({os.path.basename(f) for f in figs})
 
 
-main_figs = flatten("manuscript_cm.tex", "manuscript.tex")
-esm_figs = flatten("supplementary_cm.tex", "ESM_1.tex")
-shutil.copy("tools/cm_cover_letter.md", os.path.join(out, "cover_letter.md"))
+main_figs = flatten("manuscript_ewc.tex", "manuscript.tex")
+esm_figs = flatten("supplementary_ewc.tex", "ESM_1.tex")
+shutil.copy("tools/ewc_cover_letter.md", os.path.join(out, "cover_letter.md"))
 
 
 def cover_letter_pdf(md, outdir):
@@ -96,7 +96,7 @@ def cover_letter_pdf(md, outdir):
         os.remove(os.path.join(outdir, "cover_letter." + ext)) if os.path.exists(os.path.join(outdir, "cover_letter." + ext)) else None
 
 
-cover_letter_pdf("tools/cm_cover_letter.md", out)
+cover_letter_pdf("tools/ewc_cover_letter.md", out)
 src = ["manuscript.tex"] + main_figs + CLASS
 with zipfile.ZipFile(os.path.join(out, "latex_source.zip"), "w", zipfile.ZIP_DEFLATED) as z:
     for f in src:
