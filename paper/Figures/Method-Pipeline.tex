@@ -1,0 +1,34 @@
+% Method pipeline: from the grid to the fast tensor solve (Section 2 of manuscript_cm.tex).
+% Build:   pdflatex Method-Pipeline      ->  Method-Pipeline.pdf
+% Include: \includegraphics{Figures/Method-Pipeline}   (drawn at final size, about 12.4 cm wide;
+%          sn-jnl text width 13.1 cm)
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage[lcgreekalpha]{stix2}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,positioning,calc,fit}
+
+\tikzset{
+  >={Stealth[length=2.2mm]},
+  block/.style={draw=black, line width=0.6pt, rounded corners=2pt, align=center,
+                minimum height=13mm, inner sep=3pt, font=\footnotesize, text width=25mm},
+  method/.style={block, fill=red!8, draw=red!70!black},
+  data/.style={block, fill=gray!10},
+  flow/.style={->, line width=0.6pt},
+}
+
+\begin{document}
+\begin{tikzpicture}[node distance=5mm and 6mm]
+  \node[data]                  (grid) {grid per direction\\$t_0<\dots<t_N$\\(any grading)};
+  \node[method, right=of grid] (ops)  {two tridiagonal\\matrices $\mathbf{A}$, $\mathbf{L}$\\$\mathbf{D}_2=\mathbf{A}^{-1}\mathbf{L}$};
+  \node[method, right=of ops]  (eig)  {real eigenvalues\\and eigenvectors\\$\mathbf{D}_2=\mathbf{V}\mathbf{\Lambda}\mathbf{V}^{-1}$};
+  \node[method, right=of eig]  (sol)  {tensor solve:\\four dense\\matrix products};
+  \draw[flow] (grid) -- (ops);
+  \draw[flow] (ops) -- (eig);
+  \draw[flow] (eig) -- (sol);
+  % cost comparison
+  \node[data, below=12mm of $(grid)!0.5!(ops)$, text width=55mm, minimum height=9mm]
+       (old) {classical: one dense $N^2\times N^2$ system, $O(N^6)$ work in 2D};
+  \node[method, below=12mm of $(eig)!0.5!(sol)$, text width=55mm, minimum height=9mm]
+       (new) {this work: $O(N^3)$ work in 2D, on any graded grid};
+\end{tikzpicture}
+\end{document}

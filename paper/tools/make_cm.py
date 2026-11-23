@@ -8,8 +8,14 @@ to use the method (one theorem; derivations in the appendices, proofs in Part A 
 replaces tables by figures where possible, and moves the remaining detailed tables to the supplement
 (written to tables/cm_moved.tex, numbered after S19 by make_supplement_cm.py). The Supplementary
 Material is Online Resource 1 (ESM_1.pdf)."""
-import json, os, re
+import json, os, re, sys
 os.chdir(os.path.join(os.path.dirname(__file__), ".."))
+# Frozen on 2026-11-23: manuscript_cm.tex is now edited by hand and is the master copy. Running this
+# script would overwrite it with the old generated text, so it writes manuscript_cm_generated.tex
+# instead, and only with --force (kept for reference and to regenerate tables/cm_moved.tex).
+if "--force" not in sys.argv:
+    sys.exit("make_cm.py is frozen: paper/manuscript_cm.tex is edited by hand. Use --force to write "
+             "manuscript_cm_generated.tex (and tables/cm_moved.tex) for reference.")
 lean = open("manuscript_lean.tex").read()
 full = open("manuscript.tex").read()
 front = open("tools/cm_front.tex").read()
@@ -316,7 +322,7 @@ out = out.replace("%%CM-BIBLIOGRAPHY%%", "\\begin{thebibliography}{%d}\n" % len(
 
 left = re.findall(r"\\ref\{(?:tab:(?:env|poisson|fdmstab|cost|chsharp|savstab|perf|local)|thm:(?:identity|energy|fourth)|prop:mass)\}", out)
 assert not left, left
-open("manuscript_cm.tex", "w").write(out)
+open("manuscript_cm_generated.tex", "w").write(out)
 print("references:", len(cited), "| missing:", miss, "| moved tables:", SNUM, "+ t_local -> S27")
 abs_ = out[out.index(r"\abstract{") + 10: out.index(r"\keywords{")].rstrip().rstrip("}")
 kw = out[out.index(r"\keywords{") + 10: out.index("}", out.index(r"\keywords{"))]

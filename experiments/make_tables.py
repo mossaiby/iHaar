@@ -175,21 +175,21 @@ w("t_sav_stab", tab("cc cccc", "$S$ & $\\Delta t$ & $\\max|u_h|$ & $E_h$ (start 
                     [f"{r['S']:g} & {sci(r['dt'],0)} & {r['umax']:.2f} & {r['E0']:.3f} $\\to$ {r['E']:.3f} & {r['xi']:.5f} & {sci(r['max_dEmod'])}" for r in R("E8d")]))
 
 # ---------------------------------------------------------------- E9, E10, E11
-NAMES = {"fd2": "3-point FD", "ihwc2": "IHWC, $D_2$", "ihwc4": "IHWC, $D_2^{(4)}$", "pade4": "compact (Pad\\'e)", "spectral": "pseudo-spectral"}
+NAMES = {"fd2": "3-point FD", "ihwc2": "HWCM, $D_2$", "ihwc4": "HWCM, $D_2^{(4)}$", "pade4": "compact (Pad\\'e)", "spectral": "pseudo-spectral"}
 E9 = R("E9"); ch = E9["ch"]; stc = E9["star"]; order = ("fd2", "ihwc2", "ihwc4", "pade4", "spectral")
 top = tab("l ccc", "scheme & $N=18$ & $N=54$ & $N=162$", [f"{NAMES[k]} & " + " & ".join(sci(v) for v in ch[k]) for k in order])
 bot = tab("l cc cc", "& \\multicolumn{2}{c}{max nodal error} & \\multicolumn{2}{c}{area error}\\\\\nscheme & $256^2$ & $512^2$ & $256^2$ & $512^2$",
           [f"{NAMES[k]} & {sci(stc[k+'_256']['err'])} & {sci(stc[k+'_512']['err'])} & {sci(stc[k+'_256']['area'])} & {sci(stc[k+'_512']['area'])}" for k in order])
 w("t_compare", stack(part("(a) Smooth Cahn--Hilliard, max error against a pseudo-spectral reference ($N=486$)", top),
-                     part("(b) Allen--Cahn star, $\\varepsilon=0.004$, against the IHWC $D_2^{(4)}$ reference ($1024^2$)", bot)))
+                     part("(b) Allen--Cahn star, $\\varepsilon=0.004$, against the HWCM $D_2^{(4)}$ reference ($1024^2$)", bot)))
 E10 = R("E10"); A = E10["adaptive"]; sel = A[::3] + ([A[-1]] if (len(A) - 1) % 3 else [])
 mb = lambda x: "%.1f" % (x / 1e6)
-top = tab("rr c ccc", "cycle & unknowns & $e_{H^1}$ & setup (s) & solve (s) & MB",
+top = tab("rr c ccc", "cycle & unknowns & $e_{H^1}$ & setup [s] & solve [s] & memory [MB]",
           [f"{r['cycle']} & {r['ihwc_dofs']} & {sci(r['ihwc_e'])} & {r['ihwc_setup']:.2f} & {r['ihwc_t']:.2f} & {mb(r['ihwc_mem'])}" for r in sel])
-bot = tab("r c cccc", "unknowns & $e_{H^1}$ & asm.\\ (s) & CG (s) & MB & direct (s)",
+bot = tab("r c cccc", "unknowns & $e_{H^1}$ & assembly [s] & CG [s] & memory [MB] & direct [s]",
           [f"{r['q2_dofs']} & {sci(r['q2_e'])} & {r['q2_assembly']:.2f} & {r['q2pcg_setup'] + r['q2pcg_t']:.2f} & {mb(r['q2pcg_mem'])} & "
            + ("%.2f" % r["q2direct_t"] if "q2direct_t" in r else "--") for r in sel])
-w("t_q2", stack(part("(a) IHWC collocation: GMRES with the FDM preconditioner", top),
+w("t_q2", stack(part("(a) HWCM: GMRES with the FDM preconditioner", top),
                 part("(b) $Q_2$ finite elements on the same grids, same cycles (rows) as in (a): CG with the FDM preconditioner, and sparse direct solve", bot)))
 if have("E12"):
     E12 = R("E12")

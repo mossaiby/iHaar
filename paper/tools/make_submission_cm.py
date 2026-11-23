@@ -32,6 +32,21 @@ def flatten(src, dst):
     for f in figs:
         shutil.copy(f"../figures/{f}", os.path.join(out, os.path.basename(f)))
     s = s.replace("{../figures/panels/", "{").replace("{../figures/", "{")
+    # figures of the hand-edited manuscript live in paper/Figures (gnuplot, TikZ and matplotlib PDFs)
+    local = re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{Figures/([^}]+)\}", s)
+    for f in local:
+        name = f if f.endswith(".pdf") else f + ".pdf"
+        shutil.copy(os.path.join("Figures", name), os.path.join(out, name))
+        figs.append(name)
+    s = s.replace("{Figures/", "{")
+    # bibliography: the .bib and the compiled .bbl travel with the source, under the new base name
+    base = os.path.splitext(dst)[0]
+    m = re.search(r"\\bibliography\{([^}]+)\}", s)
+    if m:
+        shutil.copy(m.group(1) + ".bib", os.path.join(out, base + ".bib"))
+        shutil.copy(os.path.splitext(src)[0] + ".bbl", os.path.join(out, base + ".bbl"))
+        s = s.replace(m.group(0), "\\bibliography{" + base + "}")
+        figs += [base + ".bib", base + ".bbl"]
     open(os.path.join(out, dst), "w").write(s)
     return sorted({os.path.basename(f) for f in figs})
 

@@ -1,0 +1,43 @@
+% Verification problems on the unit square: (a) -Lap u = f with prescribed values, on uniform and on
+% Chebyshev-graded grids; (b) u - Lap u = f with zero normal slopes.
+% Build:   pdflatex Verification-Setup      ->  Verification-Setup.pdf
+% Include: \includegraphics{Figures/Verification-Setup}   (drawn at final size, about 9 cm wide)
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage[lcgreekalpha]{stix2}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,calc}
+
+\tikzset{
+  body/.style={draw=black, line width=0.6pt, fill=gray!12},
+  gridline/.style={draw=gray!60, line width=0.3pt},
+}
+
+\begin{document}
+\begin{tikzpicture}[font=\small]
+  \def\a{2.8}
+  % (a) prescribed values, Chebyshev-graded grid (8 cells per direction)
+  \draw[body] (0,0) rectangle (\a,\a);
+  \foreach \k in {1,...,7} {
+    \pgfmathsetmacro{\t}{0.5*(1-cos(180*\k/8))*\a}
+    \draw[gridline] (\t,0) -- (\t,\a);
+    \draw[gridline] (0,\t) -- (\a,\t);
+  }
+  \draw[line width=0.6pt] (0,0) rectangle (\a,\a);
+  \node[above, font=\footnotesize] at (0.5*\a,\a) {$u=u^{\mathrm{ex}}$ on all edges};
+  \node[font=\footnotesize, fill=gray!12, inner sep=1pt] at (0.5*\a,0.5*\a) {$-\Delta u=f$};
+  \node[below=2pt] at (0.5*\a,0) {(a)};
+  % (b) zero slopes, uniform grid
+  \begin{scope}[xshift=4.2cm]
+    \draw[body] (0,0) rectangle (\a,\a);
+    \foreach \k in {1,...,7} {
+      \pgfmathsetmacro{\t}{\k*\a/8}
+      \draw[gridline] (\t,0) -- (\t,\a);
+      \draw[gridline] (0,\t) -- (\a,\t);
+    }
+    \draw[line width=0.6pt] (0,0) rectangle (\a,\a);
+    \node[above, font=\footnotesize] at (0.5*\a,\a) {$\partial u/\partial n=0$ on all edges};
+    \node[font=\footnotesize, fill=gray!12, inner sep=1pt] at (0.5*\a,0.5*\a) {$u-\Delta u=f$};
+    \node[below=2pt] at (0.5*\a,0) {(b)};
+  \end{scope}
+\end{tikzpicture}
+\end{document}

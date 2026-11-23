@@ -1,0 +1,50 @@
+% Corner problem: the computational square cut from a wedge of opening omega whose apex P lies at the
+% end of the traction-free face y = 1. Other edges: displacements of the exact Williams field.
+% Build:   pdflatex Corner-Geometry      ->  Corner-Geometry.pdf
+% Include: \includegraphics{Figures/Corner-Geometry}   (drawn at final size, about 8 cm wide)
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage[lcgreekalpha]{stix2}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,patterns,calc}
+
+\tikzset{
+  >={Stealth[length=2.2mm]},
+  body/.style={draw=black, line width=0.6pt, fill=gray!12},
+  face/.style={draw=black, line width=1.4pt},
+  dim/.style={<->, >={Latex[length=1.6mm]}, line width=0.4pt},
+  ext/.style={line width=0.3pt, gray},
+}
+
+\begin{document}
+\begin{tikzpicture}[font=\small]
+  \def\a{3.4}
+  % the wedge (material for angles between 360 - omega and 360 degrees around P), here omega = 3pi/2
+  \fill[gray!5] (-1.5,-0.7) -- (\a+1.4,-0.7) -- (\a+1.4,\a) -- (0,\a) -- (0,\a+1.2) -- (-1.5,\a+1.2) -- cycle;
+  \node[gray!60!black, font=\footnotesize, align=left] at (-0.8,0.8) {wedge};
+  % computational square
+  \draw[body] (0,0) rectangle (\a,\a);
+  % traction-free faces of the wedge; the top edge of the square lies on one of them
+  \draw[face] (0,\a) -- (\a+1.4,\a);
+  \draw[face] (0,\a) -- (0,\a+1.2);
+  % opening angle omega
+  \draw[->, line width=0.4pt] ($(0,\a)+(0.45,0)$) arc[start angle=0, end angle=-270, radius=0.45];
+  \node at ($(0,\a)+(-0.55,-0.55)$) {$\omega$};
+  % singular point
+  \fill (0,\a) circle (1.6pt);
+  \node[above right] at (0,\a) {$P$};
+  % 45-degree line used for the stress plot
+  \draw[densely dashed, line width=0.5pt] (0,\a) -- ($(0,\a)+(-45:2.2)$);
+  \node[font=\footnotesize, anchor=west] at ($(0,\a)+(-45:2.2)+(0.05,0)$) {$45^\circ$ line};
+  % boundary conditions
+  \node[above, font=\footnotesize] at (0.62*\a,\a+0.05) {traction free, $\mathbf{\sigma}\mathbf{n}=\mathbf{0}$};
+  \node[font=\footnotesize, rotate=90] at (-0.28,0.45*\a) {$\mathbf{u}=\mathbf{u}^{\mathrm{ex}}$};
+  \node[font=\footnotesize, rotate=90] at (\a+0.28,0.45*\a) {$\mathbf{u}=\mathbf{u}^{\mathrm{ex}}$};
+  \node[font=\footnotesize] at (0.5*\a,-0.28) {$\mathbf{u}=\mathbf{u}^{\mathrm{ex}}$};
+  % axes
+  \draw[->, line width=0.4pt] (0.25,0.25) -- (0.95,0.25) node[right, font=\footnotesize] {$x$};
+  \draw[->, line width=0.4pt] (0.25,0.25) -- (0.25,0.95) node[above, font=\footnotesize] {$y$};
+  % dimension
+  \draw[ext] (\a,0) -- (\a+1.15,0);
+  \draw[dim] (\a+1.0,0) -- node[fill=gray!5, inner sep=1pt] {$1$} (\a+1.0,\a);
+\end{tikzpicture}
+\end{document}

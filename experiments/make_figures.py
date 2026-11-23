@@ -17,10 +17,24 @@ from matplotlib.ticker import LogLocator, NullFormatter, FixedLocator, FixedForm
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, ROOT)
 RES = os.path.join(ROOT, "results"); OUT = os.path.join(ROOT, "figures", "panels")
+# --paper: write only the field and surface images of the Computational Mechanics manuscript to
+# paper/Figures, under the names used there, in the manuscript font (STIX Two). The graphs of that
+# manuscript are gnuplot scripts in paper/Figures (data from experiments/export_plot_data.py).
+PAPER = "--paper" in sys.argv
+PAPER_NAMES = {"el_vm": "Corner-Stress", "el_vm_zoom": "Corner-StressZoom", "star_levelsets": "Star-LevelSets",
+               "star_zoom": "Star-Tip", "star_gradient": "Star-Gradient", "ch_snap0": "CH-Snapshot0",
+               "ch_snap1": "CH-Snapshot1", "ch_snap2": "CH-Snapshot2", "ch_zoom": "CH-Zoom",
+               "ch_gradient": "CH-Gradient", "surf_star": "Surface-Star", "surf_star_tip": "Surface-StarTip",
+               "surf_ch": "Surface-CH"}
+if PAPER:
+    OUT = os.path.join(ROOT, "paper", "Figures")
 os.makedirs(OUT, exist_ok=True)
 R = lambda n: json.load(open(os.path.join(RES, n + ".json")))
 plt.rcParams.update({"font.size": 8, "axes.labelsize": 8, "legend.fontsize": 6.5, "xtick.labelsize": 7,
                      "ytick.labelsize": 7, "lines.linewidth": 1.1, "lines.markersize": 3.5, "savefig.dpi": 300})
+if PAPER:
+    plt.rcParams.update({"font.family": "STIX Two Text", "mathtext.fontset": "stix", "pdf.fonttype": 42,
+                         "axes.unicode_minus": True})
 W1, H1 = 2.05, 1.75           # half-width panel (inches); two fit, unscaled, in the 11.9 cm (4.69 in) text block
 SQ = 1.2                      # square image panels (three per row, unscaled)
 
@@ -33,6 +47,10 @@ def save(fig, name):
     """Image panels (equal aspect, colorbars) are cropped tightly. Line/scatter panels get the fixed axes
     box AXW x AXH at fixed left and top margins, so that their axes have the same size and, placed
     top-aligned in LaTeX, the same vertical position; the figure grows downward for legends."""
+    if PAPER:
+        if name not in PAPER_NAMES:
+            plt.close(fig); return
+        name = PAPER_NAMES[name]
     axs = [a for a in fig.axes if a.get_visible()]
     if not (len(axs) == 1 and axs[0].get_aspect() == "auto" and axs[0].axison and axs[0].name != "3d"):
         fig.savefig(os.path.join(OUT, name + ".pdf"), bbox_inches="tight", pad_inches=0.02)
@@ -334,9 +352,14 @@ def elasticity_fields():
         xs = np.geomspace(1e-5, 1, 400) * (x1 - x0) + x0; ys = y1 - np.geomspace(1e-5, 1, 400)[::-1] * (y1 - y0)
         _, _, vm = fields(xs, ys)
         fig, ax = plt.subplots(figsize=(H1 + 0.35, H1))
-        lev = np.geomspace(np.percentile(vm, 1), vm.max(), 15)
-        im = ax.contourf(xs, ys, vm.T, levels=lev, cmap="viridis", norm=LogNorm(), extend="min")
-        ax.contour(xs, ys, vm.T, levels=lev[::2], colors="k", linewidths=0.25, alpha=0.5)
+        # colour limits from an evenly spaced sample, so the singular peak at P does not flatten the rest
+        _, _, vu = fields(np.linspace(x0, x1, 201), np.linspace(y0, y1, 201))
+        lo, hi = np.percentile(vu, 0.5), np.percentile(vu, 99.0)
+        lev = np.geomspace(lo, hi, 64)
+        im = ax.contourf(xs, ys, np.clip(vm.T, lo * 0.999, None), levels=lev, cmap="viridis", norm=LogNorm(lo, hi), extend="both")
+        im.set_edgecolor("face")
+        dec = 10.0 ** (np.arange(np.ceil(2 * np.log10(lo)), np.floor(2 * np.log10(hi)) + 1) / 2)
+        ax.contour(xs, ys, vm.T, levels=dec, colors="k", linewidths=0.3, alpha=0.6)
         if grid:
             for xv in tx[(tx >= x0) & (tx <= x1)]: ax.axvline(xv, lw=0.25, color="0.85", alpha=0.5)
             for yv in ty[(ty >= y0) & (ty <= y1)]: ax.axhline(yv, lw=0.25, color="0.85", alpha=0.5)
@@ -426,7 +449,10 @@ def surfaces():
 
 
 if __name__ == "__main__":
-    for f in (elasticity_traction, ihwc_vs_q2, interface_resolution, allen_cahn_star, cahn_hilliard_sharp, cahn_hilliard_3d,
-              pipeline, spectrum_graded, verification_cost, elasticity_fields, local_refinement, allen_cahn_circle,
-              surfaces):
+    funcs = (elasticity_traction, ihwc_vs_q2, interface_resolution, allen_cahn_star, cahn_hilliard_sharp, cahn_hilliard_3d,
+             pipeline, spectrum_graded, verification_cost, elasticity_fields, local_refinement, allen_cahn_circle,
+             surfaces)
+    if PAPER:
+        funcs = (allen_cahn_star, cahn_hilliard_sharp, elasticity_fields, surfaces)
+    for f in funcs:
         f(); print("done:", f.__name__, flush=True)

@@ -1,7 +1,7 @@
-\textit{(a) IHWC collocation: GMRES with the FDM preconditioner}\\[2pt]
+\textit{(a) HWCM: GMRES with the FDM preconditioner}\\[2pt]
 \begin{tabular}{rr c ccc}
 \toprule
-cycle & unknowns & $e_{H^1}$ & setup (s) & solve (s) & MB\\
+cycle & unknowns & $e_{H^1}$ & setup [s] & solve [s] & memory [MB]\\
 \midrule
 0 & 144 & $1.23{\times}10^{-1}$ & 0.00 & 0.00 & 4.6\\
 3 & 280 & $6.68{\times}10^{-2}$ & 0.00 & 0.00 & 4.7\\
@@ -19,7 +19,7 @@ cycle & unknowns & $e_{H^1}$ & setup (s) & solve (s) & MB\\
 \textit{(b) $Q_2$ finite elements on the same grids, same cycles (rows) as in (a): CG with the FDM preconditioner, and sparse direct solve}\\[2pt]
 \begin{tabular}{r c cccc}
 \toprule
-unknowns & $e_{H^1}$ & asm.\ (s) & CG (s) & MB & direct (s)\\
+unknowns & $e_{H^1}$ & assembly [s] & CG [s] & memory [MB] & direct [s]\\
 \midrule
 480 & $7.22{\times}10^{-2}$ & 0.00 & 0.00 & 0.2 & 0.00\\
 988 & $5.39{\times}10^{-2}$ & 0.01 & 0.00 & 0.3 & 0.00\\
