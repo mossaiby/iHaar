@@ -1,0 +1,576 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[lcgreekalpha]{stix2}
+\usepackage[scaled=0.95,varqu]{zi4}   % Inconsolata for \texttt
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{amsthm}
+\usepackage{mathtools}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks,colorlinks=true,citecolor=blue,linkcolor=red,urlcolor=green,pdfstartview=]{hyperref}
+
+\pdfminorversion=7
+\emergencystretch=2em
+
+\newcommand{\unit}[1]{\,\mathrm{#1}}
+
+\theoremstyle{definition}
+\newtheorem{remark}{Remark}
+
+% Visible placeholder for missing material
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\algnewcommand\algorithmicforeach{\textbf{for each}}
+\algdef{S}[FOR]{ForEach}[1]{\algorithmicforeach\ #1\ \algorithmicdo}
+
+\graphicspath{{../figures/}}
+
+\title{Cahn--Hilliard equation by integrated Haar wavelet collocation: degenerate mobility with a logarithmic potential, quartic potential with unit mobility, and cost comparisons with two reference papers}
+\author{Farshid Mossaiby\\[2pt]\small Department of Civil Engineering, University of Isfahan, 81744-73441 Isfahan, Iran}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This report collects the results of two tasks on the Cahn--Hilliard equation solved with the integrated Haar wavelet collocation (IHWC) discretization of this project. Task~1 is the equation with the degenerate mobility $M = u(1-u)$ and the logarithmic potential with $\theta = 3/2$, for $\varepsilon = 0.01$ and $\varepsilon = 0.001$, and the comparison of its computational cost with the isogeometric method of G\'omez et al.\ \cite{gomez2008isogeometric} (Paper~1). Task~2 is the equation with the quartic potential and unit mobility, and the comparison of its cost with the nonconforming finite element method of Zhang and Wang \cite{zhang2010nonconforming} (Paper~2). For Task~1 we write the flux in a form that contains no logarithm, march it with two integrators on the same spatial discretization (a linear, stabilized, variable-step BDF2 scheme and Paper~1's own generalized-$\alpha$ Newton--GMRES scheme with its adaptive step control), reproduce Paper~1's main example, and run both requested values of $\varepsilon$. For Task~2 we run Paper~2's four examples on its grid spacing and show, with a resolved run of 4.2 million unknowns, that the frozen pattern Paper~2 reports for its Examples~III and IV is grid pinning.
+\end{abstract}
+
+\tableofcontents
+
+
+\section{Introduction}\label{sec:Introduction}
+
+The task sheet asks for two sets of computations with the IHWC solver of this project:
+\begin{enumerate}
+  \item Task~1: the Cahn--Hilliard equation with the degenerate mobility $M(u) = u(1-u)$ and the logarithmic free energy with $\theta = 3/2$, for $\varepsilon = 0.01$ and $\varepsilon = 0.001$, with a comparison of the computational cost against Paper~1 \cite{gomez2008isogeometric};
+  \item Task~2: the Cahn--Hilliard equation with the quartic potential and unit mobility, with a comparison of the computational cost against Paper~2 \cite{zhang2010nonconforming}.
+\end{enumerate}
+Neither reference paper reports wall-clock times. We therefore compare step counts, iteration counts and flop models, and give our own wall times for completeness. All runs were made on a laptop with a Ryzen~7 5800U CPU (NumPy) and an RTX~3050~Ti Laptop GPU with $4 \unit{GB}$ of memory (CuPy). The solvers are in \nolinkurl{ihaar/degenerate.py} and \nolinkurl{ihaar/phasefield.py}, the drivers in \nolinkurl{experiments/degenerate_ch.py} and \nolinkurl{experiments/degenerate_figs.py}, the raw results in \nolinkurl{results/E19_*}, and a consistency test in \nolinkurl{tests/test_degenerate.py}.
+
+Section~\ref{sec:Task1Model} sets up the model of Task~1 and its link to Paper~1, and Section~\ref{sec:Task1Method} gives the two time integrators. Section~\ref{sec:Task1Results} validates them on Paper~1's main example and presents the two requested cases, and Section~\ref{sec:Task1Cost} compares the cost with Paper~1. Section~\ref{sec:Task2} covers Task~2, and Section~\ref{sec:Conclusions} summarizes.
+
+
+\section{Task 1: model and its link to Paper 1}\label{sec:Task1Model}
+
+\subsection{Governing equations}\label{subsec:Model}
+
+We solve, on $\mathscr{D} = (0,1)^2$ with homogeneous Neumann conditions:
+%
+\begin{equation}\label{eq:Model}
+  u_{\tilde t} = \nabla \cdot \left( M(u) \nabla \mu \right), \qquad \mu = F'(u) - \varepsilon^2 \Delta u,
+\end{equation}
+%
+with the degenerate mobility and the logarithmic (Flory--Huggins) free energy density:
+%
+\begin{equation}\label{eq:MobilityEnergy}
+  M(u) = u(1-u), \qquad F(u) = u \ln u + (1-u) \ln (1-u) + 2\theta u(1-u), \qquad \theta = \frac{3}{2},
+\end{equation}
+%
+where $\tilde t$ is the time of the task sheet. The free energy:
+%
+\begin{equation}\label{eq:Energy}
+  E(u) = \int_{\mathscr{D}} \left( F(u) + \frac{1}{2} \varepsilon^2 \|\nabla u\|^2 \right) \mathrm{d}\mathbf{x}
+\end{equation}
+%
+decreases in time and is reported throughout in this form, which is also the one of Paper~1.
+
+\subsection{Mapping to Paper 1}\label{subsec:Mapping}
+
+Paper~1, eq.~(10), reads:
+%
+\begin{equation}\label{eq:Paper1}
+  c_t = \nabla \cdot \left( c(1-c) \nabla \left( \mu^{*} - \Delta c \right) \right), \qquad \mu^{*} = 3\alpha \left( \frac{1}{2\theta} \ln \frac{c}{1-c} + 1 - 2c \right).
+\end{equation}
+%
+Multiplying our chemical potential by $3\alpha/(2\theta)$ gives $\mu^{*} - (3\alpha\varepsilon^2/2\theta)\Delta u$, so \eqref{eq:Model} is \eqref{eq:Paper1} when $\theta/(3\alpha) = \varepsilon^2/2$, as the task sheet states, and with the time $t = \varepsilon^2 \tilde t$. For $\theta = 3/2$ this means $\alpha = 1/\varepsilon^2$. The cases of this report are listed in Table~\ref{table:Cases}. All times below are given in Paper~1's units $t$, so they can be read directly against Paper~1's figures. In these units the dynamics scale like $\varepsilon^4$ (like $\varepsilon^2$ in $\tilde t$, since the fastest spinodal mode grows at a rate proportional to $\varepsilon^{-2}$): everything at $\varepsilon = 0.001$ happens about $10^4$ times earlier in $t$ than at $\varepsilon = 0.01$, and $\varepsilon = 0.01$ is about 11 times earlier than $\alpha = 3000$.
+%
+\begin{table}
+  \centering
+  \caption{Cases of Task~1 and the equivalent parameter of Paper~1.}\label{table:Cases}
+  \begin{tabular}{llll}
+    \toprule
+    case & $\varepsilon$ & Paper~1 $\alpha$ & role \\
+    \midrule
+    validation & $0.0183$ & $3000$ & Paper~1's main example \\
+    requested & $0.01$ & $10^4$ & Task~1 \\
+    requested & $0.001$ & $10^6$ & Task~1 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+%
+
+Two differences from Paper~1's set-up remain. First, Paper~1 uses periodic boundary conditions, while we use Neumann conditions, which is what the IHWC discretization provides; in the coarsening stage this changes where the drops sit (they may sit on walls), not the statistics. Second, both codes start from $\bar c = 0.63$ plus a uniformly distributed perturbation of $\pm 0.05$, but Paper~1 perturbs the NURBS control variables and we perturb the grid values. The realizations therefore differ, and with them the late coarsening pattern.
+
+
+\section{Task 1: discretization and time integrators}\label{sec:Task1Method}
+
+\subsection{A flux without the logarithm}\label{subsec:LogFree}
+
+In explicit or linearized schemes the logarithm causes two difficulties: $F''$ is singular at $u = 0$ and $u = 1$, and any overshoot outside $(0,1)$ makes $F'$ undefined. For the mobility of this task, however:
+%
+\begin{equation}\label{eq:MFpp}
+  M(u) F''(u) = u(1-u) \left( \frac{1}{u} + \frac{1}{1-u} - 4\theta \right) = 1 - 4\theta u(1-u),
+\end{equation}
+%
+so the flux $M \nabla F'(u) = M F'' \nabla u = \nabla u - 4\theta \nabla G(u)$, with $G(u) = u^2/2 - u^3/3$, contains no logarithm, and \eqref{eq:Model} becomes:
+%
+\begin{equation}\label{eq:LogFree}
+  u_{\tilde t} = \Delta u - 4\theta \Delta G(u) - \varepsilon^2 \nabla \cdot \left( M(u) \nabla \Delta u \right).
+\end{equation}
+%
+This is the same equation, not a regularization; it is the observation behind the analysis of Elliott and Garcke \cite{elliott1996cahn}. The logarithm appears only in the energy \eqref{eq:Energy}, which is a diagnostic.
+
+\subsection{Spatial discretization}\label{subsec:Space}
+
+The Laplacian is the fourth-order corrected IHWC Laplacian $\Delta_h$ with Neumann conditions, which is diagonal in the DCT-II basis; we write $m = -\Delta_h$. The variable-mobility term is written with Laplacians only, through the identity:
+%
+\begin{equation}\label{eq:DivIdentity}
+  \nabla \cdot \left( M \nabla w \right) = \frac{1}{2} \left( \Delta (M w) + M \Delta w - w \Delta M \right), \qquad w = \Delta u.
+\end{equation}
+%
+With the symmetric $\Delta_h$, the discrete form of \eqref{eq:DivIdentity} conserves $h^2 \sum u$ to round-off; the measured mass drift is of order $10^{-14}$ in every run.
+
+\subsection{Linear scheme: stabilized, variable-step BDF2}\label{subsec:Linear}
+
+Let $\Delta t_n$ be the current step, $\omega = \Delta t_n / \Delta t_{n-1}$, $\bar u = (1+\omega) u^n - \omega u^{n-1}$ the extrapolated state, and $R(u) = -4\theta \Delta_h G(u) - \varepsilon^2 \nabla_h \cdot (M \nabla_h \Delta_h u)$ the nonlinear part of \eqref{eq:LogFree}. The scheme is:
+%
+\begin{equation}\label{eq:BDF2}
+  \frac{a_0 u^{n+1} - a_1 u^n + a_2 u^{n-1}}{\Delta t_n} = -P u^{n+1} + (P - m) \bar u + R(\bar u), \qquad P = (1 + S) m + A \varepsilon^2 m^2,
+\end{equation}
+%
+with $a_0 = (1+2\omega)/(1+\omega)$, $a_1 = 1 + \omega$ and $a_2 = \omega^2/(1+\omega)$. The linear diffusion $\Delta u$ is implicit and exact, while the constant-coefficient operator $S m + A \varepsilon^2 m^2$ ($A = \max M = 1/4$, $S = 1.5$) is subtracted on the left and added back explicitly. Since $P$ is diagonal in the DCT basis, a trial step costs 8 DCTs and pointwise work, with no Newton iteration, no assembly and no Krylov solver.
+
+The step size is controlled as in Paper~1's Algorithm~1. A BDF1 solution $u_{\mathrm{BDF1}}$ computed from the same right-hand side gives the error estimate:
+%
+\begin{equation}\label{eq:ErrorEstimate}
+  e = \frac{\|u_{\mathrm{BDF2}} - u_{\mathrm{BDF1}}\|}{\|u_{\mathrm{BDF2}}\|}, \qquad \Delta t \leftarrow \rho \left( \frac{\mathrm{tol}}{e} \right)^{\frac{1}{2}} \Delta t,
+\end{equation}
+%
+and a step is rejected if $e > \mathrm{tol}$, with $\rho = 0.9$. The difference from Paper~1 is $\mathrm{tol} = 2 \times 10^{-5}$ instead of their $10^{-3}$: with $10^{-3}$ the linear scheme lets $u$ overshoot to about $-0.1$ and $1.1$ during spinodal decomposition, whereas Paper~1's fully implicit scheme does not. As a safeguard, a step that leaves $[0,1]$ is rejected and the step is halved.
+
+\subsection{Paper 1's time marching on the IHWC discretization}\label{subsec:GenAlpha}
+
+To separate the effect of the time integrator from that of the spatial discretization, we also implemented Paper~1's time marching on the same IHWC operators (\texttt{GenAlphaLogCH}). The unknowns are the DCT coefficients of $u$, and the residual is the log-free form \eqref{eq:LogFree}:
+%
+\begin{equation}\label{eq:Residual}
+  \mathbf{R}(\dot{\mathbf{u}}, \mathbf{u}) = \dot{\mathbf{u}} - \mathbf{L}(\mathbf{u}), \qquad \mathbf{L}(\mathbf{u}) = \Delta_h \mathbf{u} - 4\theta \Delta_h G(\mathbf{u}) - \varepsilon^2 \nabla_h \cdot \left( M \nabla_h \Delta_h \mathbf{u} \right).
+\end{equation}
+%
+What is the same as Paper~1:
+\begin{itemize}
+  \item generalized-$\alpha$ \cite{jansen2000generalized}, Paper~1's eqs.~(20)--(23), with $\rho_\infty = 0.5$, $\alpha_m = \frac{1}{2}(3 - \rho_\infty)/(1 + \rho_\infty)$, $\alpha_f = 1/(1 + \rho_\infty)$ and $\gamma = \frac{1}{2} + \alpha_m - \alpha_f$;
+  \item the predictor (24), $\mathbf{u} = \mathbf{u}_n$, $\dot{\mathbf{u}} = (\gamma - 1)/\gamma \, \dot{\mathbf{u}}_n$, and the multicorrector (25)--(27): Newton on the residual at the intermediate stage, $\mathbf{K} \Delta\dot{\mathbf{u}} = -\mathbf{R}$, $\dot{\mathbf{u}} \mathrel{+}= \Delta\dot{\mathbf{u}}$, $\mathbf{u} \mathrel{+}= \gamma \Delta t \, \Delta\dot{\mathbf{u}}$;
+  \item Newton stops when the residual has dropped by $10^{-4}$, and each Newton system is solved with right-preconditioned, restarted GMRES \cite{saad1986gmres} to a relative tolerance of $10^{-4}$;
+  \item Algorithm~1 with Paper~1's parameters: a backward-Euler solution ($\alpha_m = \alpha_f = \gamma = 1$) and a generalized-$\alpha$ solution from the same state give $e = \|\mathbf{u}^{\mathrm{BE}} - \mathbf{u}^{\alpha}\| / \|\mathbf{u}^{\alpha}\|$, a step is rejected if $e > \mathrm{tol}$, and the step is updated as in \eqref{eq:ErrorEstimate}, with $\mathrm{tol} = 10^{-3}$ and $\rho = 0.9$.
+\end{itemize}
+What differs:
+\begin{itemize}
+  \item the residual \eqref{eq:Residual} contains no logarithm, so a Newton iterate that leaves $(0,1)$ does not break it; the bound safeguard of Section~\ref{subsec:Linear} is switched off, and Paper~1's tolerance of $10^{-3}$ is used as is;
+  \item the Jacobian is applied matrix-free; a product costs 7 DCTs and agrees with finite differences to about $10^{-9}$ (\nolinkurl{tests/test_degenerate.py});
+  \item the preconditioner is diagonal in the DCT basis, the constant-coefficient part of the tangent:
+%
+\begin{equation}\label{eq:Preconditioner}
+  \mathbf{P}_{\mathrm{GMRES}} = \alpha_m + \alpha_f \gamma \Delta t \left( m + \varepsilon^2 \bar M m^2 \right), \qquad \bar M = \frac{1}{|\mathscr{D}|} \int_{\mathscr{D}} M(u) \, \mathrm{d}\mathbf{x},
+\end{equation}
+%
+  instead of Paper~1's diagonal (Jacobi) preconditioner of the assembled matrix; this is what a diagonal preconditioner means in a spectral basis, and it captures the stiff fourth-order part;
+  \item a Newton failure (no convergence in 10 iterations) halves $\Delta t$; this happened in 7 of 1,223 trial steps on $64^2$ and 29 of 1,113 on $128^2$ at $\alpha = 3000$, and never in the other runs.
+\end{itemize}
+
+
+\section{Task 1: results}\label{sec:Task1Results}
+
+\subsection{Validation on Paper 1's main example}\label{subsec:Validation}
+
+Before running the requested values of $\varepsilon$, we reproduced Paper~1's main example ($\alpha = 3000$, $\bar c = 0.63$; their Figs.~5, 6 and 16) on $64^2$, $128^2$ and $256^2$ grids. Table~\ref{table:A3000Energy} compares the free energy with Paper~1's Fig.~5, and Fig.~\ref{fig:Energy} shows the energy histories of all runs of the linear scheme.
+%
+\begin{table}
+  \centering
+  \caption{Free energy for $\alpha = 3000$ against Paper~1's Fig.~5 (values read off the plot); linear scheme.}\label{table:A3000Energy}
+  \begin{tabular}{lllll}
+    \toprule
+    $t$ & Paper~1, Fig.~5 & $64^2$ & $128^2$ & $256^2$ \\
+    \midrule
+    $10^{-5}$ & $\approx 0.00$ & $0.0058$ & $0.0097$ & $0.0122$ \\
+    $10^{-4}$ & $\approx -0.02$ & $-0.0162$ & $-0.0168$ & $-0.0187$ \\
+    $10^{-3}$ & $\approx -0.03$ & $-0.0369$ & $-0.0335$ & $-0.0362$ \\
+    $5 \times 10^{-3}$ (Paper~1 steady state) & $\approx -0.045$ & $-0.0411$ & $-0.0429$ & $-0.0472$ \\
+    $1.5 \times 10^{-2}$ & -- & $-0.0494$ & $-0.0450$ & $-0.0475$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+%
+%
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{dlc_energy.png}
+  \caption{Free energy \eqref{eq:Energy} against time (Paper~1's units) for the linear scheme: Paper~1's example $\alpha = 3000$ (left) and the two requested cases $\varepsilon = 0.01$ (middle) and $\varepsilon = 0.001$ (right, $30 \unit{min}$ budget).}\label{fig:Energy}
+\end{figure}
+%
+
+The decomposition and coarsening sequence of Paper~1's Fig.~6 is reproduced (Fig.~\ref{fig:SnapA3000}): separation at $t \approx 2$--$8 \times 10^{-6}$, drops coarsening through $10^{-4}$, and a few large drops by $3 \times 10^{-4}$. The energies agree with Paper~1's within the spread caused by the different random realizations. Our separation is slightly later than Paper~1's, which we attribute to the different perturbation (control variables against grid values). After $10^{-3}$ the energy depends on how many drops survive in a given realization, so the differences between the three grids are realization effects, not discretization error. The $64^2$ grid ($\varepsilon/h = 1.2$) is under-resolved: it shows bound rejections and an overshoot to $u \in [0.011, 0.999]$. From $128^2$ on, $u$ stays in $[0.06, 0.94]$, close to the binodal values of the logarithmic potential. In every run $u$ stayed inside $(0,1)$ at every accepted step, and the mass drift was below $3 \times 10^{-14}$.
+%
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{dlc_snap_A3000.png}
+  \caption{Snapshots of $u$ for $\alpha = 3000$ on $128^2$ (linear scheme), at Paper~1's Fig.~6 times and at decades of $t$; blue $u = 0$, red $u = 1$.}\label{fig:SnapA3000}
+\end{figure}
+%
+
+Figure~\ref{fig:DtA3000} compares the step-size history with Paper~1's Fig.~16. Up to $5 \times 10^{-3}$ the linear scheme follows Paper~1's step size closely; beyond, its step stops growing at about $10^{-6}$, while Paper~1's grows to $5 \times 10^{-3}$ and beyond. This plateau is a stability limit of the semi-implicit treatment of the degenerate fourth-order term, not an accuracy limit, and it is the reason for implementing Paper~1's integrator (Section~\ref{subsec:GenAlpha}).
+%
+\begin{figure}
+  \centering
+  \includegraphics[width=0.8\textwidth]{dlc_dt_A3000.png}
+  \caption{Step size of the linear scheme for $\alpha = 3000$ on three grids, against the lower envelope of Paper~1's Fig.~16 (read off the plot).}\label{fig:DtA3000}
+\end{figure}
+%
+
+The generalized-$\alpha$ runs of the same example are compared with Paper~1 and with the linear scheme in Table~\ref{table:GenAlphaA3000} and Fig.~\ref{fig:GaA3000}. The step size follows Paper~1's Fig.~16 over the whole range, and the number of steps is 1.2--1.5 times Paper~1's. It grows only by a few hundred from $10^{-3}$ to steady state, as in Paper~1. The remaining difference is consistent with the different initial noise and boundary conditions. The rejection rate (25\%) is higher than Paper~1's (below 10\%), mostly during spinodal decomposition. At $t = 4 \times 10^{-2}$ the generalized-$\alpha$ and linear runs give the same energy on the same grid ($-0.0474$ on $128^2$), so the two integrators follow the same coarsening path and differ only in cost. Newton converges in about 3 iterations, as in Paper~1, and the DCT-diagonal preconditioner \eqref{eq:Preconditioner} needs 22--29 GMRES iterations per Newton iteration, slightly fewer than Paper~1's 30--40 with Jacobi.
+%
+\begin{table}
+  \centering
+  \caption{Paper~1's time marching on the IHWC discretization (gen-$\alpha$) against Paper~1 and the linear scheme, $\alpha = 3000$. Newton iterations per solve are counted as Newton iterations divided by twice the number of trial steps, since each trial step does a backward-Euler and a generalized-$\alpha$ solve. Wall times on the CPU.}\label{table:GenAlphaA3000}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{llllll}
+    \toprule
+    & Paper~1 ($64^2$ NURBS) & gen-$\alpha$ $64^2$ & gen-$\alpha$ $128^2$ & linear $64^2$ & linear $128^2$ \\
+    \midrule
+    steps to $10^{-3}$ & $\approx 330$ & $486$ & $503$ & $1{,}984$ & $1{,}963$ \\
+    steps to $5 \times 10^{-3}$ & $\approx 540$ & $613$ & $674$ & $2{,}973$ & $4{,}122$ \\
+    steps to $1.5 \times 10^{-2}$ & $\approx 590$ & $733$ & $748$ & $5{,}116$ & $10{,}629$ \\
+    steps to $4 \times 10^{-2}$ & -- & $915$ & $812$ & $10{,}500$ & $28{,}030$ \\
+    steps to $t = 1$ (steady state) & a few hundred more & $917$ & $827$ & unreachable & unreachable \\
+    rejected (whole run) & below 10\% & $306$ (25\%) & $286$ (26\%) & $4{,}049$ & $744$ \\
+    Newton iterations per solve & 2--4 & $3.2$ & $3.4$ & -- & -- \\
+    GMRES iterations per Newton & 30--40 & $22$ & $29$ & -- & -- \\
+    largest $\Delta t$ & $\approx 5 \times 10^{-3}$ (Fig.~16) & $1.07$ & $0.10$ & $\approx 10^{-6}$ & $\approx 10^{-6}$ \\
+    wall to $1.5 \times 10^{-2}$ [s] & not reported & $106$ & $419$ & $2.9$ & $21$ \\
+    wall to $t = 1$ [s] & not reported & $155$ & $624$ & -- & -- \\
+    $E$ at $4 \times 10^{-2}$ & -- & $-0.0498$ & $-0.0474$ & $-0.0495$ & $-0.0474$ \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+%
+%
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{dlc_ga_A3000.png}
+  \caption{$\alpha = 3000$: step size (left), accepted steps (middle) and wall time (right) of the linear scheme and of Paper~1's generalized-$\alpha$ integrator on the IHWC discretization, with Paper~1's Fig.~16 and the step count it implies (dashed).}\label{fig:GaA3000}
+\end{figure}
+%
+
+\subsection{Requested case \texorpdfstring{$\varepsilon = 0.01$ ($\alpha = 10^4$)}{epsilon = 0.01}}\label{subsec:Eps01}
+
+Resolving the interface needs $\varepsilon/h \gtrsim 2$, so $N \ge 256$. Table~\ref{table:Eps01} lists the runs, and Figs.~\ref{fig:SnapEps01} and \ref{fig:GaEps01} show the snapshots and the step-size, step-count and wall-time histories. Spinodal decomposition happens at $t \approx 10^{-6}$--$10^{-5}$, about ten times earlier than at $\alpha = 3000$, and coarsening follows the same sequence. The energies of the three grids agree to within $0.003$ up to $10^{-2}$; the remaining spread is the realization effect of Section~\ref{subsec:Validation}. The field $u$ stays in $(0,1)$ at every step: $[0.023, 0.999]$ on $256^2$ and $[0.002, 0.99995]$ on $512^2$. The mass drift is below $2 \times 10^{-14}$ for the linear scheme and $2 \times 10^{-11}$ for generalized-$\alpha$ (set by the Newton tolerance).
+%
+\begin{table}
+  \centering
+  \caption{Runs for $\varepsilon = 0.01$ ($\alpha = 10^4$). The generalized-$\alpha$ runs on $256^2$ and $512^2$ stopped at their time budgets.}\label{table:Eps01}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lllllllllll}
+    \toprule
+    run & $\varepsilon/h$ & $t$ reached & steps & rejected & wall [s] & $E(10^{-5})$ & $E(10^{-4})$ & $E(10^{-3})$ & $E(5 \times 10^{-3})$ & $E(10^{-2})$ \\
+    \midrule
+    linear, $128^2$, CPU & $1.3$ & $4 \times 10^{-2}$ & $243{,}678$ & $163{,}792$ & $881$ & $-0.0196$ & $-0.0363$ & $-0.0471$ & $-0.0529$ & $-0.0529$ \\
+    linear, $256^2$, CPU & $2.6$ & $10^{-2}$ & $86{,}149$ & $1{,}194$ & $618$ & $-0.0184$ & $-0.0370$ & $-0.0478$ & $-0.0522$ & $-0.0524$ \\
+    linear, $512^2$, GPU & $5.1$ & $10^{-2}$ & $92{,}338$ & $1{,}022$ & $984$ & $-0.0187$ & $-0.0345$ & $-0.0450$ & $-0.0495$ & $-0.0518$ \\
+    gen-$\alpha$, $128^2$, CPU & $1.3$ & $5.2$ (steady) & $1{,}494$ & $597$ & $1{,}337$ & $-0.0193$ & $-0.0367$ & $-0.0473$ & $-0.0520$ & $-0.0520$ \\
+    gen-$\alpha$, $256^2$, CPU & $2.6$ & $7.6 \times 10^{-3}$ & $1{,}286$ & $526$ & $3{,}600$ & $-0.0187$ & $-0.0374$ & $-0.0475$ & $-0.0514$ & -- \\
+    gen-$\alpha$, $512^2$, GPU & $5.1$ & $2.4 \times 10^{-4}$ & $816$ & $330$ & $2{,}400$ & $-0.0183$ & $-0.0376$ & -- & -- & -- \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+%
+%
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{dlc_snap_eps01.png}
+  \caption{Snapshots of $u$ for $\varepsilon = 0.01$ on $512^2$ (linear scheme).}\label{fig:SnapEps01}
+\end{figure}
+%
+%
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{dlc_ga_eps01.png}
+  \caption{$\varepsilon = 0.01$: step size (left), accepted steps (middle) and wall time (right) of the linear scheme and of the generalized-$\alpha$ integrator.}\label{fig:GaEps01}
+\end{figure}
+%
+
+The step size of the linear scheme levels off at about $10^{-7}$ after $t \approx 10^{-3}$ (Fig.~\ref{fig:DtEps}), ten times smaller than at $\alpha = 3000$, and the same on $256^2$ and $512^2$, so the plateau is set by the interface width, not by the grid. That matches the $\varepsilon^4$ speed-up of the dynamics: the number of steps per stage of coarsening is about the same, while the grid needed grows like $1/\varepsilon^2$ in the number of unknowns. The under-resolved $128^2$ run also rejects 40\% of its trial steps (bound safeguard and error control). The generalized-$\alpha$ run gives the same energies as the linear scheme on the same grid ($-0.0473$ against $-0.0471$ at $10^{-3}$) and reaches steady state at $t = 5$ in 1,494 steps, with $\Delta t$ growing to 4.
+%
+\begin{figure}
+  \centering
+  \includegraphics[width=0.8\textwidth]{dlc_dt_eps.png}
+  \caption{Step size of the linear scheme for $\varepsilon = 0.01$ ($256^2$, $512^2$) and $\varepsilon = 0.001$ ($1024^2$).}\label{fig:DtEps}
+\end{figure}
+%
+
+\subsection{Requested case \texorpdfstring{$\varepsilon = 0.001$ ($\alpha = 10^6$)}{epsilon = 0.001}}\label{subsec:Eps001}
+
+This case needs $N = 1024$ even for $\varepsilon/h = 1$, which is only marginal resolution. We ran the linear scheme with a $30 \unit{min}$ budget, and the generalized-$\alpha$ integrator to steady state, both on the GPU (Table~\ref{table:Eps001}, Figs.~\ref{fig:SnapEps001}--\ref{fig:GaEps001}).
+%
+\begin{table}
+  \centering
+  \caption{Runs for $\varepsilon = 0.001$ ($\alpha = 10^6$) on $1024^2$ ($\varepsilon/h = 1.0$, $1.05 \times 10^6$ unknowns), GPU.}\label{table:Eps001}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lllllllllll}
+    \toprule
+    run & $t$ reached & steps & rejected & wall [s] & $E(10^{-9})$ & $E(10^{-8})$ & $E(10^{-7})$ & $E(10^{-6})$ & $E(3 \times 10^{-6})$ & $E$(end) \\
+    \midrule
+    linear & $3.4 \times 10^{-6}$ & $27{,}534$ & $20{,}788$ & $1{,}800$ & $-0.0187$ & $-0.0366$ & $-0.0475$ & $-0.0531$ & $-0.0546$ & $-0.0546$ \\
+    gen-$\alpha$ & \todo{t} & \todo{n} & \todo{r} & \todo{w} & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+%
+%
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{dlc_snap_eps001.png}
+  \caption{Snapshots of $u$ for $\varepsilon = 0.001$ on $1024^2$, linear scheme ($30 \unit{min}$ budget; plotted on a $512^2$ subsample).}\label{fig:SnapEps001}
+\end{figure}
+%
+%
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{dlc_snap_ga_eps001.png}
+  \caption{Snapshots of $u$ for $\varepsilon = 0.001$ on $1024^2$, generalized-$\alpha$ integrator, up to steady state (plotted on a $512^2$ subsample).}\label{fig:SnapGaEps001}
+\end{figure}
+%
+%
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{dlc_ga_eps001.png}
+  \caption{$\varepsilon = 0.001$: step size (left), accepted steps (middle) and wall time (right) of the linear scheme and of the generalized-$\alpha$ integrator on $1024^2$.}\label{fig:GaEps001}
+\end{figure}
+%
+
+The linear run, in its $30 \unit{min}$, gets far into coarsening: with the $\varepsilon^4$ scaling, $t = 3.4 \times 10^{-6}$ at $\varepsilon = 0.001$ corresponds to $t = 3.4 \times 10^{-2}$ at $\varepsilon = 0.01$. The energy at $10^{-7}$ ($-0.0475$) is that of $\varepsilon = 0.01$ at $10^{-3}$ ($-0.0478$, $256^2$), and $E$ first reaches $-0.0187$ at $t = 1.26 \times 10^{-4}$ ($\alpha = 3000$), $1.17 \times 10^{-5}$ ($\varepsilon = 0.01$) and $1.16 \times 10^{-9}$ ($\varepsilon = 0.001$), as the scaling predicts. The lower late energy ($-0.0546$ against $-0.0524$) and the drops with straight, grid-aligned sides in Fig.~\ref{fig:SnapEps001} are effects of the marginal resolution, also seen on $128^2$ at $\varepsilon = 0.01$ ($-0.0529$). At $\varepsilon/h = 1$ the linear scheme is at the edge of its range: almost all rejections (20,786 of 20,788) come from the bound safeguard, and $u$ touches 0 and 1 to three digits but never leaves $[0,1]$. The mass drift is $6 \times 10^{-14}$. Its step size grows from $4 \times 10^{-11}$ at $10^{-7}$ to $2 \times 10^{-10}$ at $1$--$4 \times 10^{-6}$ (Fig.~\ref{fig:DtEps}). Steady state comes at about $t \approx 10^{-4}$ (the $\varepsilon = 0.01$ value times $10^{-4}$), which at $\Delta t \approx 2 \times 10^{-10}$ is of the order of $10^6$ steps, roughly a day on this GPU, so steady state is impractical for the linear scheme.
+
+\todo{gen-alpha eps=0.001 paragraph}
+
+
+\section{Task 1: computational cost against Paper 1}\label{sec:Task1Cost}
+
+\subsection{What Paper 1 spends}\label{subsec:Paper1Cost}
+
+Paper~1 uses C\textsuperscript{1}-quadratic NURBS on $64^2$ ($\alpha = 3000$) or $128^2$ ($\alpha = 6000$) periodic elements, with about one control variable per element. Each time step is a generalized-$\alpha$ step with Newton--Raphson, with 2--4 Newton iterations per step (their remark). Each iteration assembles the residual and the consistent tangent ($3 \times 3$ Gauss points per element, $9 \times 9$ element matrices) and solves with GMRES and a diagonal preconditioner, 30--40 iterations to a relative tolerance of $10^{-4}$; each GMRES iteration costs a sparse matrix-vector product with 25 non-zeros per row plus the Krylov orthogonalization. A rough total is:
+%
+\begin{equation}\label{eq:Paper1Flops}
+  3 \times \left( 2 \times 10^3 + 35 \times (50 + 2 \times 35) \right) \approx 1\text{--}2 \times 10^4 \ \text{flops per DOF per step}.
+\end{equation}
+%
+Integrating $1/\Delta t$ along the step-size curve of their Fig.~16 (lower envelope, read off) gives about 330, 540 and 590 steps to $t = 10^{-3}$, $5 \times 10^{-3}$ and $1.5 \times 10^{-2}$. After the drops have formed, their step size grows to $5 \times 10^{-3}$ near steady state, and they continue to $t = 10^{100}$.
+
+\subsection{Linear scheme against Paper 1}\label{subsec:LinearCost}
+
+Table~\ref{table:LinearCostA3000} gives the step counts of the linear scheme at $\alpha = 3000$. One trial step costs 8 DCTs (about 40 flops per DOF each at $256^2$) plus about 60 flops of pointwise work, so about 400 flops per DOF, 25--50 times cheaper than Paper~1's step \eqref{eq:Paper1Flops}. The scheme has no linear solver, so its cost does not depend on conditioning, on $\varepsilon$, or on Newton convergence. During separation and early coarsening ($t \lesssim 5 \times 10^{-3}$) it takes 6--8 times as many steps as Paper~1, because of the stricter tolerance and the rejections caused by the stability limit of the explicit degenerate term. The net result for the same physical time is comparable to three times cheaper in total work ($3 \times 10^3$ trials at 400 flops against 540 steps at 1--$2 \times 10^4$ flops per DOF). On a laptop CPU, the $128^2$ run reaches Paper~1's steady-state time $5 \times 10^{-3}$ in $8 \unit{s}$ and $1.5 \times 10^{-2}$ in $20 \unit{s}$. In late coarsening Paper~1 wins clearly: its step grows without bound, while ours stays near $10^{-6}$.
+%
+\begin{table}
+  \centering
+  \caption{Linear scheme at $\alpha = 3000$ against Paper~1 (step counts from Paper~1's Fig.~16); CPU.}\label{table:LinearCostA3000}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{llllllll}
+    \toprule
+    grid & $\varepsilon/h$ & steps to $10^{-3}$ & steps to $5 \times 10^{-3}$ & steps to $1.5 \times 10^{-2}$ & rejected (to $4 \times 10^{-2}$) & ms per trial step & wall to $1.5 \times 10^{-2}$ [s] \\
+    \midrule
+    $64^2$ & $1.2$ & $1{,}982$ & $2{,}878$ & $5{,}047$ & $4{,}049$ & $0.44$ & $2.9$ \\
+    $128^2$ & $2.3$ & $1{,}847$ & $4{,}114$ & $9{,}822$ & $744$ & $2.0$ & $19.8$ \\
+    $256^2$ & $4.7$ & $2{,}024$ & $4{,}388$ & $12{,}776$ & $1{,}703$ & $10.2$ & $163$ \\
+    Paper~1 ($64^2$) & -- & $\approx 330$ & $\approx 540$ & $\approx 590$ & below 10\% & not reported & not reported \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+%
+
+\subsection{Paper 1's integrator against Paper 1}\label{subsec:GenAlphaCost}
+
+A generalized-$\alpha$ trial step costs two nonlinear solves of about 3 Newton iterations and 25 GMRES iterations each, so about $2 \times 3 \times 25 \times 7 \approx 1000$ DCTs plus the Krylov orthogonalization. That is about 130 times the 8 DCTs of a linear step; the measured ratio of times per trial step ($127 \unit{ms}$ against $0.44 \unit{ms}$ on $64^2$) is about 290, because the orthogonalization over up to 60 Krylov vectors adds work that the DCT count does not show. Against Paper~1 itself, our implicit integrator needs about as many steps and Newton iterations, and slightly fewer Krylov iterations, so the work per step is set by the cost of a Jacobian product: 7 DCTs (about $7 \times 2.5 \log_2 N^2$ flops per DOF, about 250 on $128^2$) against a sparse product with 25 non-zeros per row (about 50 flops per DOF) plus element-level assembly in Paper~1. Paper~1's product is cheaper, but it assembles the tangent at every Newton iteration, and we never assemble. Overall the two implicit codes cost the same order per DOF per step, about $10^4$ flops.
+
+Table~\ref{table:StepsEps} compares the two integrators across grids and $\varepsilon$. The times at $\varepsilon = 0.001$ are multiplied by $10^4$ (the $\varepsilon^4$ scaling) so that each column is the same stage of the dynamics.
+%
+\begin{table}
+  \centering
+  \caption{Accepted steps (and wall time [s]) to reach a given time, $\varepsilon = 0.01$; for $\varepsilon = 0.001$ the column times are $10^{-4}$ times those in the header.}\label{table:StepsEps}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{llllll}
+    \toprule
+    run & $10^{-5}$ & $10^{-4}$ & $10^{-3}$ & $10^{-2}$ & steady state \\
+    \midrule
+    gen-$\alpha$, $128^2$, CPU & $257$ ($47$) & $712$ ($241$) & $1{,}147$ ($559$) & $1{,}442$ ($995$) & $1{,}494$ ($1{,}337$) at $t = 5$ \\
+    gen-$\alpha$, $256^2$, CPU & $258$ ($264$) & $705$ ($1{,}063$) & $1{,}110$ ($2{,}533$) & -- & -- \\
+    gen-$\alpha$, $512^2$, GPU & $255$ ($287$) & $695$ ($1{,}699$) & -- & -- & -- \\
+    gen-$\alpha$, $1024^2$, GPU, $\varepsilon = 0.001$ & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+    linear, $128^2$, CPU & $1{,}216$ ($3.6$) & $2{,}451$ ($7.7$) & $3{,}911$ ($12$) & $17{,}413$ ($48$) & unreachable \\
+    linear, $256^2$, CPU & $1{,}160$ ($8.8$) & $2{,}420$ ($23$) & $9{,}816$ ($83$) & $86{,}149$ ($618$) & unreachable \\
+    linear, $512^2$, GPU & $1{,}173$ ($16$) & $2{,}370$ ($34$) & $10{,}000$ ($123$) & $92{,}338$ ($984$) & unreachable \\
+    linear, $1024^2$, GPU, $\varepsilon = 0.001$ & $1{,}258$ ($47$) & $3{,}538$ ($159$) & $9{,}006$ ($525$) & $19{,}494$ ($1{,}246$) & $\approx 10^6$ (estimate) \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+%
+
+\todo{reading of Table StepsEps with final eps=0.001 numbers}
+
+\subsection{GPU}\label{subsec:GPU}
+
+The same code runs on the GPU through CuPy. Table~\ref{table:GPU} gives the time per trial step. For the linear scheme the GPU is about three times cheaper per unknown, and it handles four times the unknowns of the CPU at 1.5 times the time per step. Below about $10^5$ unknowns the GPU is limited by kernel-launch latency and is no faster than the CPU (Section~\ref{subsec:Paper2GPU}). For generalized-$\alpha$ the gain is four to eight times per unknown; the $1024^2$ run at $\varepsilon = 0.001$ also needs fewer GMRES iterations per Newton iteration (\todo{n} against 30 on $128^2$ at $\varepsilon = 0.01$). The Krylov orthogonalization (dot products and vector updates over up to 60 basis vectors) keeps the GPU less busy than the DCTs alone would. With $4 \unit{GB}$ of memory, the linear scheme fits $4.2 \times 10^6$ unknowns (Section~\ref{subsec:Paper2Resolved}), while generalized-$\alpha$ stores 60 Krylov vectors and fits about 1--$2 \times 10^6$.
+%
+\begin{table}
+  \centering
+  \caption{Time per trial step on the CPU and the GPU, $\varepsilon = 0.01$ ($1024^2$: $\varepsilon = 0.001$).}\label{table:GPU}
+  \begin{tabular}{llllll}
+    \toprule
+    integrator & grid & device & unknowns & ms per trial step & ns per unknown per trial step \\
+    \midrule
+    linear & $256^2$ & CPU & $6.6 \times 10^4$ & $7.1$ & $108$ \\
+    linear & $512^2$ & GPU & $2.6 \times 10^5$ & $10.5$ & $40$ \\
+    linear & $1024^2$ & GPU & $1.0 \times 10^6$ & $37$ & $35$ \\
+    gen-$\alpha$ & $128^2$ & CPU & $1.6 \times 10^4$ & $640$ & $39{,}000$ \\
+    gen-$\alpha$ & $256^2$ & CPU & $6.6 \times 10^4$ & $1{,}990$ & $30{,}000$ \\
+    gen-$\alpha$ & $512^2$ & GPU & $2.6 \times 10^5$ & $2{,}100$ & $8{,}000$ \\
+    gen-$\alpha$ & $1024^2$ & GPU & $1.0 \times 10^6$ & \todo{} & \todo{} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+%
+
+
+\section{Task 2: quartic potential and unit mobility against Paper 2}\label{sec:Task2}
+
+\subsection{Set-up}\label{subsec:Paper2Setup}
+
+Paper~2 solves, on $(0,1)^2$ with Neumann conditions:
+%
+\begin{equation}\label{eq:Paper2}
+  u_t = \Delta \left( \gamma W'(u) - \varepsilon^2 \Delta u \right), \qquad W(u) = \frac{1}{4} \left( u^2 - 1 \right)^2,
+\end{equation}
+%
+with modified Zienkiewicz (nonconforming) triangles, $h = 0.01$ ($100 \times 100 \times 2$ triangles, three DOFs per vertex, about 30.6k unknowns), and a linear, stabilized, first-order semi-implicit scheme with $\Delta t = 10^{-3}$ and one sparse solve per step. It reports no timings. Its four examples are listed in Table~\ref{table:Paper2Examples}.
+%
+\begin{table}
+  \centering
+  \caption{Examples of Paper~2.}\label{table:Paper2Examples}
+  \begin{tabular}{llll}
+    \toprule
+    example & $\varepsilon^2$ & $\gamma$ & final time \\
+    \midrule
+    I & $10^{-4}$ & $1$ & $40$ \\
+    II & $4 \times 10^{-4}$ & $1$ & $5$ \\
+    III & $10^{-6}$ & $1$ & $5$ \\
+    IV & $10^{-6}$ & $0.1$ & $10$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+%
+
+We use the same grid spacing, $N = 100$, which gives $10^4$ unknowns, about a third of Paper~2's, the same $\Delta t = 10^{-3}$ and the same initial data (the $\sin^3$ bumps of their Section~4.2). For Example~I we placed the negative patch on $(\frac{1}{2},1) \times (0,\frac{1}{2})$, so that the pattern matches their Fig.~1; the formula printed in the paper puts it elsewhere. The parameter $\gamma$ is absorbed by rescaling time and $\varepsilon$: $t_{\mathrm{ours}} = \gamma t$ and $\varepsilon_{\mathrm{ours}}^2 = \varepsilon^2/\gamma$. The solver is the project's IHWC SAV-BDF2 solver \cite{shen2018scalar}: second order in time, stabilization $S = 2$, and one diagonal solve in the DCT basis per step. Paper~2's energy carries $\gamma$, $E = \gamma (E_{\mathrm{ours}} - \frac{1}{4})$.
+
+\subsection{Results and cost}\label{subsec:Paper2Results}
+
+Table~\ref{table:Paper2Results} and Fig.~\ref{fig:Paper2Examples} give the results on the CPU. For Example~I, Paper~2's Fig.~2 gives $E \approx -0.15$ at $t = 0.095$ and $\approx -0.165$ at $t = 0.5$, against our $-0.139$ and $-0.174$, so the curves agree to the precision that can be read off their plot. Refining $\Delta t$ fourfold and sixteenfold changes our $E(0.5)$ by about 1\%; the remaining difference comes from the spatial resolution at $\varepsilon/h = 1$, which affects both codes. Examples~III and IV are under-resolved at $h = 0.01$: the interface width $\varepsilon = 10^{-3}$ is a tenth of a grid cell. Both codes freeze at $t \approx 0.1$ with a fine-grained pattern, which Paper~2 describes as ``the phase transition stopped before coarsening''. Section~\ref{subsec:Paper2Resolved} shows that this is grid pinning, not physics.
+%
+\begin{table}
+  \centering
+  \caption{Paper~2's examples with the IHWC SAV-BDF2 solver on Paper~2's grid spacing ($10^4$ unknowns), CPU.}\label{table:Paper2Results}
+  \begin{tabular}{llllllll}
+    \toprule
+    example & $\varepsilon/h$ & steps & wall [s] & ms per step & $E(0.095)$ & $E(0.5)$ & $E$(end) \\
+    \midrule
+    I & $1.0$ & $40{,}000$ & $48.9$ & $1.22$ & $-0.139$ & $-0.174$ & $-0.222$ \\
+    II & $2.0$ & $5{,}000$ & $6.1$ & $1.22$ & $-0.114$ & $-0.175$ & $-0.226$ \\
+    III & $0.1$ & $5{,}000$ & $5.9$ & $1.18$ & $-0.244$ & $-0.244$ & $-0.244$ \\
+    IV & $0.1$ & $10{,}000$ & $12.6$ & $1.26$ & $-0.012$ & $-0.014$ & $-0.014$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+%
+%
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{paper2_examples.png}
+  \caption{Paper~2's four examples on its grid spacing: energy up to $t = 0.5$ (left) and the final states of Examples~I--IV.}\label{fig:Paper2Examples}
+\end{figure}
+%
+
+Our solver takes $1.2 \unit{ms}$ per step on a laptop CPU, so Example~I to $t = 40$ takes $49 \unit{s}$ and the whole of Paper~2's Section~4 (four examples, 60,000 steps) $74 \unit{s}$. Paper~2's system matrix is constant, so the best it can do is factor it once and then do two triangular solves per step. For a 30.6k-unknown matrix from a fourth-order nonconforming element (about 21 couplings per row), fill-in under nested dissection gives roughly 50--100 non-zeros per row of the factors, so about 2--4 million flops per step, or 100--200 flops per unknown; an iterative solve would cost much more. Ours costs four DCTs per step, about $4 \times 2.5 \log_2 10^4 \approx 130$ flops per unknown plus pointwise work. On a single CPU at this size the cost per unknown is therefore comparable. Our advantages come from elsewhere:
+\begin{enumerate}
+  \item a third of the unknowns for the same $h$;
+  \item second order in time against first order, so equal accuracy at a larger $\Delta t$;
+  \item no factorization memory: a sparse factor in 2D grows as $O(N^2 \log N)$ in memory and $O(N^3)$ in flops, while our step stays at $O(N^2 \log N)$ flops and $O(N^2)$ memory, which is what makes the resolved run of Section~\ref{subsec:Paper2Resolved} possible;
+  \item the scheme runs unchanged on a GPU.
+\end{enumerate}
+
+\subsection{GPU}\label{subsec:Paper2GPU}
+
+The four runs on the GPU give the same energies to all printed digits (Table~\ref{table:Paper2GPU}). At $10^4$ unknowns the GPU is about 25\% slower than the CPU: a step is a handful of kernel launches of $10^4$ entries each, so it is bound by launch latency (about $1.5 \unit{ms}$ per step whatever the size), not by arithmetic. The GPU pays off for large grids only: at $4.2 \times 10^6$ unknowns (Section~\ref{subsec:Paper2Resolved}) it takes $50 \unit{ms}$ per step, 420 times the unknowns for 33 times the time of the $10^4$ run.
+%
+\begin{table}
+  \centering
+  \caption{Paper~2's examples on the CPU and the GPU ($10^4$ unknowns).}\label{table:Paper2GPU}
+  \begin{tabular}{llllll}
+    \toprule
+    example & steps & wall, CPU [s] & wall, GPU [s] & ms per step, CPU & ms per step, GPU \\
+    \midrule
+    I & $40{,}000$ & $48.9$ & $60.0$ & $1.22$ & $1.50$ \\
+    II & $5{,}000$ & $6.1$ & $8.0$ & $1.22$ & $1.61$ \\
+    III & $5{,}000$ & $5.9$ & $8.1$ & $1.18$ & $1.61$ \\
+    IV & $10{,}000$ & $12.6$ & $15.3$ & $1.26$ & $1.53$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+%
+
+\subsection{Resolved Example III}\label{subsec:Paper2Resolved}
+
+To check whether the frozen pattern of Example~III is physics or grid pinning, we reran it with the interface resolved: $N = 2048$ ($\varepsilon/h = 2$, 4.2 million unknowns) on the GPU, with the same initial data and staged step sizes (2,000 steps each at $\Delta t = 10^{-7}$, $10^{-6}$, $10^{-5}$ and $10^{-4}$), up to $t = 0.22$ (Table~\ref{table:Paper2Resolved} and Fig.~\ref{fig:Paper2Resolved}).
+%
+\begin{table}
+  \centering
+  \caption{Example~III on Paper~2's grid spacing and with the interface resolved.}\label{table:Paper2Resolved}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lllllll}
+    \toprule
+    run & $\varepsilon/h$ & unknowns & steps & wall [s] & ms per step & $E$ \\
+    \midrule
+    $h = 0.01$, CPU & $0.1$ & $10^4$ & $5{,}000$ & $5.9$ & $1.2$ & $-0.244$ (frozen from $t \approx 0.1$) \\
+    $h = 1/2048$, GPU & $2.0$ & $4.2 \times 10^6$ & $8{,}000$ & $398$ & $50$ & $-0.238$ at $t = 0.22$, still decreasing \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+%
+%
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{paper2_res_III.png}
+  \caption{Example~III of Paper~2: energy on Paper~2's grid spacing ($\varepsilon/h = 0.1$) and with the interface resolved ($\varepsilon/h = 2$), the frozen state on $N = 100$, and the resolved run at four times. The panel at $t = 2 \times 10^{-4}$ is aliased: the pattern is finer than the $512^2$ image used for plotting.}\label{fig:Paper2Resolved}
+\end{figure}
+%
+
+The resolved run does not freeze. The whole domain decomposes at $t \approx 10^{-4}$ into a pattern of wavelength $2\pi\sqrt{2}\,\varepsilon \approx 0.009$, smaller than Paper~2's $h$, and then coarsens steadily: $E = -0.189$ at $2 \times 10^{-3}$, $-0.223$ at $2 \times 10^{-2}$ and $-0.238$ at $0.22$. On Paper~2's mesh the dynamics are therefore wrong, not just inaccurate: the most unstable wavelength cannot be represented, so the grid only develops the rings seeded by the initial data, and then pins them. The pinned state has a lower energy ($-0.244$) than the resolved state at $t = 0.22$, because an interface thinner than a cell is charged far too little gradient energy. Examples~III and IV need $\varepsilon/h \gtrsim 1$, about $10^6$ unknowns, to be meaningful. The resolved run costs $50 \unit{ms}$ per step for 4.2 million unknowns, about $12 \unit{ns}$ per unknown per step, against $120 \unit{ns}$ on the CPU at $10^4$ unknowns. Paper~2's element would need about 12.6 million unknowns for the same $h$; a sparse direct factorization of that size (of the order of $10^9$ non-zeros, tens of gigabytes) does not fit in a laptop's memory, and an iterative solver would need a multigrid preconditioner for a fourth-order nonconforming element. For the IHWC scheme the resolved run is the same code with a larger $N$.
+
+
+\section{Conclusions}\label{sec:Conclusions}
+
+For Task~1, the IHWC discretization solves the Cahn--Hilliard equation with degenerate mobility and logarithmic potential with $u$ inside $(0,1)$ at every accepted step and mass conserved to $10^{-14}$--$10^{-11}$. Writing the flux without the logarithm \eqref{eq:LogFree} removes the singularity from the discrete equations. The method reproduces Paper~1's $\alpha = 3000$ example (energy, step-size history and coarsening sequence) and runs the requested cases $\varepsilon = 0.01$ ($\alpha = 10^4$) and $\varepsilon = 0.001$ ($\alpha = 10^6$). In Paper~1's time units the dynamics scale like $\varepsilon^4$, and the grid needed scales like $1/\varepsilon$ per direction: $256^2$ for $\varepsilon = 0.01$ and at least $1024^2$ for $\varepsilon = 0.001$.
+
+Two time integrators were compared on the same discretization. The linear, stabilized, variable-step BDF2 scheme costs about 400 flops per DOF per step, 25--50 times less than Paper~1's Newton--GMRES step, and is the cheapest way through spinodal decomposition and early coarsening: Paper~1's example to $t = 1.5 \times 10^{-2}$ in 3--20~s on a laptop CPU, and $\varepsilon = 0.01$ to $10^{-2}$ in 48~s ($128^2$) or 10 minutes ($256^2$). Its step stops growing once coarsening starts (at about $10^{-6}$, $10^{-7}$ and $2 \times 10^{-10}$ for the three cases), so it cannot reach steady state. Paper~1's generalized-$\alpha$ integrator with Algorithm~1 needs about as many steps as Paper~1 (1.2--1.5 times, the same 3 Newton iterations, and 22--29 GMRES iterations against 30--40), independently of the grid and of $\varepsilon$, and reaches steady state: $\alpha = 3000$ in 917 steps (2.6 minutes, $64^2$), $\varepsilon = 0.01$ in 1,494 steps (22 minutes, $128^2$), and $\varepsilon = 0.001$ in \todo{n} steps (\todo{time}, $1024^2$, GPU). Its cost per DOF per step is of the same order as Paper~1's, about $10^4$ flops. The best strategy is a hybrid: the linear scheme up to the end of early coarsening, then generalized-$\alpha$.
+
+For Task~2, at Paper~2's grid spacing we use a third of its unknowns, a second-order scheme against a first-order one, and four DCTs per step against, at best, a sparse factorization and two triangular solves. The cost per unknown per step is comparable (about 130 against 100--200 flops), and all four of Paper~2's examples run in 74~s on a laptop CPU. Example~I agrees with Paper~2's energy curve to plotting accuracy. Examples~III and IV are under-resolved on Paper~2's mesh ($\varepsilon/h = 0.1$), and the frozen pattern Paper~2 reports is grid pinning: the resolved run ($2048^2$, 4.2 million unknowns, 6.6 minutes on a $4 \unit{GB}$ laptop GPU) decomposes at the true spinodal wavelength and keeps coarsening.
+
+Three caveats apply. Paper~1 and Paper~2 give no wall times, so the comparison with them rests on step counts and flop models, not on seconds. We use Neumann conditions where Paper~1 uses periodic ones, and different random initial data, so the late coarsening differs in detail. Finally, the generalized-$\alpha$ runs on $256^2$ and $512^2$ at $\varepsilon = 0.01$ and the linear run at $\varepsilon = 0.001$ stopped at their time budgets before steady state.
+
+
+\bibliographystyle{unsrtnat}
+\bibliography{report}
+
+\end{document}

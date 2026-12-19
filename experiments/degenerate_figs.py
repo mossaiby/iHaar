@@ -115,7 +115,8 @@ def fig_paper2():
         u = np.load(os.path.join(RES, f"E19_paper2_{r['example']}.npz"))["u"]
         ax.imshow(u.T, origin="lower", cmap="gray", vmin=-1, vmax=1, extent=(0, 1, 0, 1))
         ax.set_title(f"Ex. {r['example']}, $t={r['T']:g}$", fontsize=7); ax.set_xticks([]); ax.set_yticks([])
-    fig.tight_layout(pad=0.3); fig.savefig(os.path.join(FIG, "paper2_examples.png")); plt.close(fig)
+    fig.tight_layout(pad=0.3); fig.subplots_adjust(top=0.86)
+    fig.savefig(os.path.join(FIG, "paper2_examples.png")); plt.close(fig)
 
 
 def fig_paper2res(name="III"):
@@ -174,6 +175,7 @@ if __name__ == "__main__":
         fig_ga("eps01", E1, GE1, r"$\varepsilon=0.01$ ($\alpha=10^4$)", "dlc_ga_eps01.png")
     if GE3:
         fig_ga("eps001", E3, GE3, r"$\varepsilon=0.001$ ($\alpha=10^6$)", "dlc_ga_eps001.png")
+        fig_snaps("ga_eps001", max(GE3), "dlc_snap_ga_eps001.png")
     fig_paper2()
     fig_paper2res("III")
     t_cmp = 1.5e-2

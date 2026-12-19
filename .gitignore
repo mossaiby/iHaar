@@ -44,3 +44,6 @@ results/E8c_part.json
 
 # Large field snapshots (regenerate with experiments/degenerate_ch.py)
 results/*.npz
+
+# solver checkpoints (large; kept locally)
+results/*.ckpt.pkl

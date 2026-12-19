@@ -48,7 +48,8 @@ TINY = 1e-14
 
 class DegenerateLogCH:
     def __init__(self, N, eps, theta=1.5, dim=2, L=1.0, A=0.25, S=1.5, xp=np, dtype=None,
-                 tol=2e-5, rho=0.9, dt0=1e-8, dt_max=np.inf, w_max=2.0, adaptive=True, bound=0.0):
+                 tol=2e-5, rho=0.9, dt0=1e-8, dt_max=np.inf, w_max=2.0, adaptive=True, bound=0.0,
+                 est="bdf1"):
         self.xp, self.N, self.dim, self.eps, self.theta = xp, N, dim, eps, theta
         self.h = L / N
         self.fdm = NeumannDCT(N, dim, self.h, order=4, xp=xp, dtype=dtype)
@@ -61,7 +62,16 @@ class DegenerateLogCH:
         self.w = self.h ** dim
         self.tol, self.rho, self.dt, self.dt_max, self.w_max = tol, rho, dt0, dt_max, w_max
         self.adaptive, self.bound = adaptive, bound
-        self.nbound = 0                                # rejections by the bound check
+        self.rej_max = 1.0                             # cap on dt reduction factor after an error rejection
+        # error estimate: "bdf1" = |BDF2 - BDF1| (error of the first-order solution,
+        # step ~ tol^(1/2)); "pred" = Milne estimate |BDF2 - quadratic predictor| * 2/11
+        # (local error of BDF2 itself, step ~ tol^(1/3))
+        if est not in ("bdf1", "pred"):
+            raise ValueError(est)
+        self.est = est
+        self.uhat_old2 = self.dt_old2 = None
+        self.nbound = 0                               # rejections by the bound check
+        self.nerr = 0                                  # rejections by the error estimate
         self.t = 0.0
         self.nsteps = self.nreject = self.ntransforms = 0
         self.umin, self.umax = np.inf, -np.inf
@@ -109,6 +119,24 @@ class DegenerateLogCH:
         self.uhat = self.fdm.to_hat(self.u)
         self.uhat_old = None
         self.dt_old = None
+        self.uhat_old2 = self.dt_old2 = None
+
+    # -- checkpointing ----------------------------------------------------
+    _STATE = ("t", "dt", "dt_old", "nsteps", "nreject", "nbound", "nerr", "ntransforms", "umin", "umax",
+              "u", "uhat", "uhat_old", "uhat_old2", "dt_old2", "udot_hat", "nnewton", "ngmres", "nfail")
+
+    def get_state(self):
+        """Everything needed to continue the run, as host (numpy) data."""
+        out = {}
+        for k in self._STATE:
+            if hasattr(self, k):
+                v = getattr(self, k)
+                out[k] = v.get() if hasattr(v, "get") else v
+        return out
+
+    def set_state(self, st):
+        for k, v in st.items():
+            setattr(self, k, self.xp.asarray(v) if isinstance(v, np.ndarray) else v)
 
     def _rhs_hat(self, ubhat):
         """R(ubar) in coefficient space; 7 transforms."""
@@ -135,10 +163,23 @@ class DegenerateLogCH:
         Rh = self._rhs_hat(ubh)
         rhs = dt * (self.Pex * ubh + Rh)
         u2 = (a1 * self.uhat - a2 * self.uhat_old + rhs) / (a0 + dt * P)
-        u1 = (self.uhat + rhs) / (1 + dt * P)
         nrm = float(self.xp.sqrt((u2 * u2).sum()))
+        if self.est == "pred" and self.uhat_old2 is not None:
+            # quadratic extrapolation through t_n, t_{n-1}, t_{n-2} to t_{n+1}
+            x, x1, x2 = dt, -self.dt_old, -self.dt_old - self.dt_old2
+            l0 = (x - x1) * (x - x2) / (x1 * x2)
+            l1 = x * (x - x2) / (x1 * (x1 - x2))
+            l2 = x * (x - x1) / (x2 * (x2 - x1))
+            up = l0 * self.uhat + l1 * self.uhat_old + l2 * self.uhat_old2
+            e = 2.0 / 11.0 * float(self.xp.sqrt(((u2 - up) ** 2).sum())) / nrm
+            return u2, e
+        u1 = (self.uhat + rhs) / (1 + dt * P)
         e = float(self.xp.sqrt(((u2 - u1) ** 2).sum())) / nrm   # orthonormal DCT: Parseval
         return u2, e
+
+    def _q(self):
+        """Controller exponent: 1/(order of the estimated error + 1)."""
+        return 1.0 / 3.0 if (self.est == "pred" and self.uhat_old2 is not None) else 0.5
 
     def step(self):
         """One accepted step; returns the step size used.
@@ -158,15 +199,16 @@ class DegenerateLogCH:
                 continue
             if e is None or not self.adaptive or e <= self.tol:
                 break
-            self.nreject += 1
-            self.dt = max(self.rho * np.sqrt(self.tol / e), 0.1) * dt
+            self.nreject += 1; self.nerr += 1
+            self.dt = min(max(self.rho * (self.tol / e) ** self._q(), 0.1), self.rej_max) * dt
+        self.uhat_old2, self.dt_old2 = self.uhat_old, self.dt_old
         self.uhat_old, self.uhat, self.dt_old = self.uhat, uh, dt
         self.u = u
         self.t += dt
         self.nsteps += 1
         self.umin, self.umax = min(self.umin, umin), max(self.umax, umax)
         if self.adaptive and e is not None:
-            self.dt = min(self.rho * np.sqrt(self.tol / max(e, 1e-300)) * dt, self.dt_max)
+            self.dt = min(self.rho * (self.tol / max(e, 1e-300)) ** self._q() * dt, self.dt_max)
         return dt
 
 
@@ -222,8 +264,9 @@ class GenAlphaLogCH(DegenerateLogCH):
                     LM=self._b(lam * self._f(M)), Mbar=float(M.mean()))
 
     def _Jv(self, vh, s):
-        """Jacobian of L at the linearization state s, applied to v (7 DCTs)."""
-        lam, e2 = self.lam, self.eps ** 2
+        """Jacobian of L at the linearization state s, applied to v (7 DCTs).
+        s may carry its own symbol "lam" (e.g. a float32 copy)."""
+        lam, e2 = s.get("lam", self.lam), self.eps ** 2
         v = self._b(vh)
         Lv = self._b(lam * vh)
         LLv = self._b(lam * lam * vh)
@@ -234,33 +277,36 @@ class GenAlphaLogCH(DegenerateLogCH):
         return lam * vh + lam * self._f(a) - 0.5 * e2 * self._f(b)
 
     # -- GMRES (right-preconditioned, restarted; works with numpy and cupy) ----
-    def _gmres(self, A, b, Pinv, tol):
+    def _gmres(self, A, b, Pinv, tol, x0=None):
         xp = self.xp
-        x = xp.zeros_like(b)
         bnorm = float(xp.sqrt((b * b).sum()))
-        if bnorm == 0.0:
-            return x, 0
-        its, r = 0, b.copy()
+        if x0 is None:
+            x = xp.zeros_like(b)
+            if bnorm == 0.0:
+                return x, 0
+            r = b.copy()
+        else:                                              # tol stays relative to |b|
+            x = x0.copy()
+            r = b - A(x0)
+        its = 0
+        P = Pinv if callable(Pinv) else (lambda v: Pinv * v)
         while True:
             beta = float(xp.sqrt((r * r).sum()))
             if beta <= tol * bnorm or its >= self.gmres_max:
                 return x, its
             m = self.restart
             V = [r / beta]
-            Z = []
             H = np.zeros((m + 1, m))
             cs, sn = np.zeros(m), np.zeros(m)
             g = np.zeros(m + 1); g[0] = beta
             k = 0
             for k in range(m):
-                z = Pinv * V[k]
-                Z.append(z)
-                w = A(z)
+                w = A(P(V[k]))                             # z_k = Pinv v_k is not stored
                 for i in range(k + 1):                     # modified Gram-Schmidt
                     H[i, k] = float((w * V[i]).sum())
-                    w = w - H[i, k] * V[i]
+                    w = w - float(H[i, k]) * V[i]
                 H[k + 1, k] = float(xp.sqrt((w * w).sum()))
-                V.append(w / H[k + 1, k] if H[k + 1, k] > 0 else w)
+                V.append(w / float(H[k + 1, k]) if H[k + 1, k] > 0 else w)
                 for i in range(k):                         # apply old rotations
                     t = cs[i] * H[i, k] + sn[i] * H[i + 1, k]
                     H[i + 1, k] = -sn[i] * H[i, k] + cs[i] * H[i + 1, k]
@@ -274,8 +320,10 @@ class GenAlphaLogCH(DegenerateLogCH):
                     break
             n = k + 1
             y = np.linalg.solve(np.triu(H[:n, :n]), g[:n])
-            for i in range(n):
-                x = x + y[i] * Z[i]
+            dx = float(y[0]) * V[0]                       # Python floats keep float32 vectors float32
+            for i in range(1, n):
+                dx = dx + float(y[i]) * V[i]
+            x = x + P(dx)                                  # Pinv is linear and fixed: sum y_i z_i = Pinv sum y_i v_i
             r = b - A(x)
 
     # -- one nonlinear solve (generalized-alpha, or backward Euler) -------
@@ -323,7 +371,7 @@ class GenAlphaLogCH(DegenerateLogCH):
             C, D = ga
             e = float(xp.sqrt(((be[0] - C) ** 2).sum()) / xp.sqrt((C * C).sum()))   # 3
             if self.adaptive and e > self.tol:             # 4-6
-                self.nreject += 1
+                self.nreject += 1; self.nerr += 1
                 self.dt = self.rho * np.sqrt(self.tol / e) * dt
                 continue
             break
@@ -336,3 +384,156 @@ class GenAlphaLogCH(DegenerateLogCH):
         if self.adaptive:                                  # 8
             self.dt = self.rho * np.sqrt(self.tol / max(e, 1e-300)) * dt
         return dt
+
+
+class LinImplicitLogCH(GenAlphaLogCH):
+    """Linearly implicit variable-step BDF2 with frozen mobility.
+
+    The whole fourth-order operator is implicit, with the mobility taken at the
+    extrapolated state ubar = (1+w) u^n - w u^{n-1}:
+        a0 u - a1 u^n + a2 u^{n-1} = dt [ Lap u - eps^2 div(M(ubar) grad Lap u)
+                                          - S Lap (u - ubar) - 4 theta Lap G(ubar) ].
+    Only the second-order terms (stabilized by S) and the mobility coefficient are
+    explicit, so the step is not limited by the explicit treatment of
+    grad M . grad Lap u, which the linear scheme (DegenerateLogCH) has.  Each step
+    is one linear solve by right-preconditioned GMRES, preconditioned by the
+    constant-coefficient operator  a0 + dt (1+S) m + dt eps^2 Mbar m^2  (diagonal in
+    the DCT basis), started from ubar.  The step is controlled by the Milne
+    estimate of the BDF2 local error (est="pred"); no companion solve is needed.
+    """
+
+    def __init__(self, N, eps, tol=2e-5, gmres_tol=1e-8, restart=40, gmres_max=400,
+                 mbar="mean", **kw):
+        kw.setdefault("bound", 0.05)
+        kw.setdefault("est", "pred")
+        super().__init__(N, eps, tol=tol, gmres_tol=gmres_tol, restart=restart,
+                         gmres_max=gmres_max, **kw)
+        self.mbar = mbar
+        self.rej_max = 0.5      # after a fast event the error falls only ~linearly with dt
+
+    initialize = DegenerateLogCH.initialize
+    step = DegenerateLogCH.step
+
+    def _LM_hat(self, vh, M, LM):
+        """div(M grad Lap v) for a frozen M, in coefficient space (4 DCTs)."""
+        lam = self.lam
+        Lv = self._b(lam * vh)
+        LLv = self._b(lam * lam * vh)
+        return 0.5 * lam * self._f(M * Lv) + 0.5 * self._f(M * LLv - Lv * LM)
+
+    def _trial(self, dt):
+        xp, lam, e2, S = self.xp, self.lam, self.eps ** 2, self.S
+        m = self.m
+        if self.uhat_old is None:                          # BDF1 start
+            c0, ubh, base = 1.0, self.uhat, self.uhat
+        else:
+            w = dt / self.dt_old
+            c0 = (1 + 2 * w) / (1 + w)
+            ubh = (1 + w) * self.uhat - w * self.uhat_old
+            base = (1 + w) * self.uhat - w * w / (1 + w) * self.uhat_old
+        ub = self._b(ubh)
+        M = self.M(ub)
+        LM = self._b(lam * self._f(M))
+        G = ub * ub * (0.5 - ub / 3.0)
+        rhs = base + dt * (S * m * ubh + lam * self._f(-4 * self.theta * G))
+        d0 = c0 + dt * (1 + S) * m
+
+        def A(vh):
+            return d0 * vh + dt * e2 * self._LM_hat(vh, M, LM)
+
+        Mbar = float(M.mean()) if self.mbar == "mean" else float(M.max())
+        Pinv = 1.0 / (d0 + dt * e2 * Mbar * m * m)
+        r0 = rhs - A(ubh)
+        rn, bn = float(xp.sqrt((r0 * r0).sum())), float(xp.sqrt((rhs * rhs).sum()))
+        tol = min(1.0, self.gmres_tol * bn / max(rn, 1e-300))
+        dx, its = self._gmres(A, r0, Pinv, tol)
+        self.ngmres += its
+        self.nnewton += 1
+        u2 = ubh + dx
+        if its >= self.gmres_max:
+            self.nfail += 1
+            return u2, np.inf
+        return u2, self._milne(u2, dt)
+
+    def _milne(self, u2, dt):
+        """Milne estimate of the BDF2 local error: 2/11 |u2 - quadratic predictor|."""
+        if self.uhat_old2 is None:
+            return None
+        xp = self.xp
+        nrm = float(xp.sqrt((u2 * u2).sum()))
+        up = self._predict(dt)
+        return 2.0 / 11.0 * float(xp.sqrt(((u2 - up) ** 2).sum())) / nrm
+
+    def _predict(self, dt):
+        """Quadratic extrapolation through the last three solutions (needs uhat_old2)."""
+        x, x1, x2 = dt, -self.dt_old, -self.dt_old - self.dt_old2
+        l0 = (x - x1) * (x - x2) / (x1 * x2)
+        l1 = x * (x - x2) / (x1 * (x1 - x2))
+        l2 = x * (x - x1) / (x2 * (x2 - x1))
+        return l0 * self.uhat + l1 * self.uhat_old + l2 * self.uhat_old2
+
+
+class LinJacLogCH(LinImplicitLogCH):
+    """Linearly implicit variable-step BDF2 with the full Jacobian (one Newton
+    step per time step from the extrapolated state ubar):
+        (a0 - dt J(ubar)) (u - ubar) = a1 u^n - a2 u^{n-1} - a0 ubar + dt L(ubar),
+    with L(u) = Lap u - 4 theta Lap G(u) - eps^2 div(M(u) grad Lap u) and J its
+    Jacobian (GenAlphaLogCH._Jv).  Since u - ubar = O(dt^2), the scheme is second
+    order.  Unlike LinImplicitLogCH, the dependence of the flux on the mobility is
+    implicit: in the log-free form only the gradient-energy flux carries M, so an
+    explicit mobility perturbation upsets the near-cancellation of the two fluxes
+    at the interfaces at a rate ~ 1/eps^2, which limits the step of the other two
+    schemes.  No stabilization terms are needed.
+
+    single=True solves the correction equation in float32 (Jacobian, preconditioner
+    and Krylov vectors); the residual r0 and the state stay in float64, so rounding
+    only perturbs the O(dt^2) correction.  guess=True starts GMRES from the
+    quadratic predictor instead of ubar."""
+
+    def __init__(self, N, eps, single=False, guess=False, **kw):
+        super().__init__(N, eps, **kw)
+        self.single, self.guess = single, guess
+
+    def _trial(self, dt):
+        xp, e2, m = self.xp, self.eps ** 2, self.m
+        if self.uhat_old is None:
+            c0, ubh, base = 1.0, self.uhat, self.uhat
+        else:
+            w = dt / self.dt_old
+            c0 = (1 + 2 * w) / (1 + w)
+            ubh = (1 + w) * self.uhat - w * self.uhat_old
+            base = (1 + w) * self.uhat - w * w / (1 + w) * self.uhat_old
+        st = self._linearize(ubh)
+        r0 = base - c0 * ubh + dt * self._L_hat(ubh)
+        r00 = float(r0[(0,) * r0.ndim])                    # mean mode, before any float32 cast
+        Mbar = st["Mbar"] if self.mbar == "mean" else float(st["M"].max())
+        Pinv = 1.0 / (c0 + dt * (m + e2 * Mbar * m * m))
+        x0 = None
+        if self.guess and self.uhat_old2 is not None:
+            x0 = self._predict(dt) - ubh
+        rn, bn = float(xp.sqrt((r0 * r0).sum())), float(xp.sqrt((ubh * ubh).sum()))
+        tol = min(1.0, self.gmres_tol * bn / max(rn, 1e-300))
+        if self.single:
+            f32 = xp.float32
+            st = {k: (v.astype(f32) if hasattr(v, "astype") else v) for k, v in st.items()}
+            st["lam"] = self.lam.astype(f32)
+            r0, Pinv = r0.astype(f32), Pinv.astype(f32)
+            x0 = None if x0 is None else x0.astype(f32)
+        c0f, dtf = float(c0), float(dt)        # NumPy float64 scalars would promote float32 arrays
+
+        def A(vh):
+            return c0f * vh - dtf * self._Jv(vh, st)
+
+        dx, its = self._gmres(A, r0, Pinv, tol, x0)
+        if self.single:
+            # J has no mean component, so the mean mode of the system is c0 dx_0 = r0_0;
+            # setting it in float64 keeps mass exact (it also cancels the rounding of ubar)
+            dx = dx.astype(self.uhat.dtype)
+            dx[(0,) * dx.ndim] = r00 / c0
+        self.ngmres += its
+        self.nnewton += 1
+        u2 = ubh + dx
+        if its >= self.gmres_max:
+            self.nfail += 1
+            return u2, np.inf
+        return u2, self._milne(u2, dt)

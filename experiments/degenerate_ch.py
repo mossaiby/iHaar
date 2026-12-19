@@ -11,7 +11,7 @@ Wang, JCP 229 (2010) 7361-7372 ("Paper 2").
 Times are reported in Paper 1's units, t_G = eps^2 t (alpha = 1/eps^2).
 Results -> results/E19_<case>_N<N>.json (+ .npz with snapshots).
 """
-import json, os, sys, time, argparse
+import json, os, pickle, sys, time, argparse
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -23,6 +23,7 @@ RES = os.path.join(ROOT, "results")
 os.makedirs(RES, exist_ok=True)
 
 CBAR, NOISE = 0.63, 0.05
+SLEEP_GAP = 300.0   # [s] a single step longer than this is taken as the machine sleeping
 
 
 def to_np(a):
@@ -35,56 +36,111 @@ def coarse(u, nmax=512):
     return u[::k, ::k].astype(np.float32)
 
 
-def run_log(N, alpha, T, xp=np, wall_max=np.inf, snaps=(), seed=0, tag="", cls=None, **kw):
-    """Integrate to t_G = T (Paper 1 units) or until wall_max seconds."""
+def run_log(N, alpha, T, xp=np, wall_max=np.inf, snaps=(), seed=0, tag="", cls=None,
+            resume=False, ckpt_every=600.0, **kw):
+    """Integrate to t_G = T (Paper 1 units), until wall_max seconds, or until the
+    file results/<name>.stop appears (then the results are written as usual).
+    The state is saved to results/<name>.ckpt.pkl every ckpt_every seconds and
+    at the end; resume=True continues from it."""
     eps = alpha ** -0.5
+    name = f"E19_{tag}_N{N}"
+    ckpt = os.path.join(RES, name + ".ckpt.pkl")
+    stopfile = os.path.join(RES, name + ".stop")
     s = (cls or DegenerateLogCH)(N, eps, xp=xp, dt0=1e-3 / alpha ** 2 * alpha, **kw)  # dt0_G = 1e-3/alpha^2
     rng = np.random.default_rng(seed)
     u0 = CBAR + rng.uniform(-NOISE, NOISE, (N, N))
     s.initialize(xp.asarray(u0))
     m0 = s.mass()
-    rec = dict(t=[], E=[], M2=[], M3=[], M10=[], umin=[], umax=[], steps=[], wall=[])
+    rec = dict(t=[], E=[], M2=[], M3=[], M10=[], umin=[], umax=[], steps=[], wall=[],
+               rej=[], rej_bound=[], rej_err=[], rej_newton=[], newton=[], gmres=[])
     dts = dict(t=[], dt=[])
     snap_t, snap_u = [], []
     snaps = list(snaps)
+    nxt, wall0 = 1e-10, 0.0
+    if resume and os.path.exists(ckpt):
+        with open(ckpt, "rb") as fh:
+            c = pickle.load(fh)
+        s.set_state(c["state"])
+        m0, rec, dts, snap_t, snap_u, snaps, nxt, wall0 = (c[k] for k in
+            ("m0", "rec", "dts", "snap_t", "snap_u", "snaps", "nxt", "wall"))
+        for k in ("rej", "rej_bound", "rej_err", "rej_newton", "newton", "gmres"):
+            rec.setdefault(k, [None] * len(rec["t"]))
+        print(f"  {tag} N={N}: resumed at t_G={s.t / alpha:.3e} steps={s.nsteps} wall={wall0:.0f}s", flush=True)
+
+    paused = [0.0]                       # time the machine slept (perf_counter keeps counting)
+
+    def elapsed():
+        return wall0 + time.perf_counter() - t0 - paused[0]
 
     def record():
         rec["t"].append(s.t / alpha); rec["E"].append(s.energy())
         for k in (2, 3, 10):
             rec[f"M{k}"].append(s.moment(k, CBAR))
         rec["umin"].append(float(s.u.min())); rec["umax"].append(float(s.u.max()))
-        rec["steps"].append(s.nsteps); rec["wall"].append(time.perf_counter() - t0)
+        rec["steps"].append(s.nsteps); rec["wall"].append(elapsed())
+        rec["rej"].append(s.nreject); rec["rej_bound"].append(s.nbound); rec["rej_err"].append(s.nerr)
+        rec["rej_newton"].append(getattr(s, "nfail", 0))
+        rec["newton"].append(getattr(s, "nnewton", 0)); rec["gmres"].append(getattr(s, "ngmres", 0))
+
+    def save_ckpt():
+        c = dict(state=s.get_state(), m0=m0, rec=rec, dts=dts, snap_t=snap_t, snap_u=snap_u,
+                 snaps=snaps, nxt=nxt, wall=elapsed())
+        with open(ckpt + ".tmp", "wb") as fh:
+            pickle.dump(c, fh, protocol=pickle.HIGHEST_PROTOCOL)
+        os.replace(ckpt + ".tmp", ckpt)
 
     if xp is not np:
         xp.cuda.Device().synchronize()
     t0 = time.perf_counter()
-    record()
-    nxt = 1e-10
-    while s.t / alpha < T and time.perf_counter() - t0 < wall_max:
-        dt = s.step()
-        tg = s.t / alpha
-        if s.nsteps % (10 if cls is None else 1) == 0:
-            dts["t"].append(tg); dts["dt"].append(dt / alpha)
-        if tg >= nxt:
-            record(); nxt = tg * 10 ** 0.05
-            if len(rec["t"]) % 10 == 0:
-                print(f"  {tag} N={N}: t_G={tg:.3e} steps={s.nsteps} rej={s.nreject} "
-                      f"wall={rec['wall'][-1]:.0f}s E={rec['E'][-1]:.5f}", flush=True)
-        while snaps and tg >= snaps[0]:
-            snap_t.append(tg); snap_u.append(coarse(s.u)); snaps.pop(0)
+    if not rec["t"]:
+        record()
+    last_ckpt = last_check = time.perf_counter()
+    stopped = None
+    try:
+        while s.t / alpha < T and elapsed() < wall_max:
+            ts = time.perf_counter()
+            dt = s.step()
+            gap = time.perf_counter() - ts
+            if gap > SLEEP_GAP:          # no step takes this long: the machine was asleep
+                paused[0] += gap
+                print(f"  {tag} N={N}: {gap:.0f}s step excluded from wall time (sleep)", flush=True)
+            tg = s.t / alpha
+            if s.nsteps % (10 if cls is None else 1) == 0:
+                dts["t"].append(tg); dts["dt"].append(dt / alpha)
+            if tg >= nxt:
+                record(); nxt = tg * 10 ** 0.05
+                if len(rec["t"]) % 10 == 0:
+                    print(f"  {tag} N={N}: t_G={tg:.3e} steps={s.nsteps} rej={s.nreject} "
+                          f"(bound {s.nbound}, error {s.nerr}, newton {getattr(s, 'nfail', 0)}) "
+                          f"wall={rec['wall'][-1]:.0f}s E={rec['E'][-1]:.5f}"
+                          + (f" newton={s.nnewton} gmres={s.ngmres}" if hasattr(s, "nnewton") else ""), flush=True)
+            while snaps and tg >= snaps[0]:
+                snap_t.append(tg); snap_u.append(coarse(s.u)); snaps.pop(0)
+            now = time.perf_counter()
+            if now - last_check > 30.0:
+                last_check = now
+                if os.path.exists(stopfile):
+                    os.remove(stopfile); stopped = "stop file"
+                    break
+            if now - last_ckpt > ckpt_every:
+                last_ckpt = now
+                save_ckpt()
+    except KeyboardInterrupt:
+        stopped = "interrupt"
     if xp is not np:
         xp.cuda.Device().synchronize()
-    wall = time.perf_counter() - t0
+    wall = elapsed()
+    save_ckpt()
     record()
     snap_t.append(s.t / alpha); snap_u.append(coarse(s.u))
-    out = dict(N=N, alpha=alpha, eps=eps, theta=s.theta, A=s.A, S=s.S, tol=s.tol, T_target=T,
+    out = dict(N=N, alpha=alpha, eps=eps, theta=s.theta, A=s.A, S=s.S, tol=s.tol, bound=s.bound, T_target=T,
                t_end=s.t / alpha, steps=s.nsteps, rejected=s.nreject, rejected_bound=s.nbound,
+               rejected_error=s.nerr, stopped=stopped,
                transforms=s.ntransforms, wall=wall, wall_per_trial=wall / (s.nsteps + s.nreject),
                dofs=N * N, mass_drift=abs(s.mass() - m0) / m0, umin_hist=s.umin, umax_hist=s.umax,
                device="gpu" if xp is not np else "cpu", rec=rec, dts=dts, snap_t=snap_t,
                scheme=type(s).__name__, newton=getattr(s, "nnewton", None), gmres=getattr(s, "ngmres", None),
                newton_fail=getattr(s, "nfail", None))
-    name = f"E19_{tag}_N{N}"
     with open(os.path.join(RES, name + ".json"), "w") as fh:
         json.dump(out, fh, indent=1)
     np.savez_compressed(os.path.join(RES, name + ".npz"), t=np.array(snap_t), u=np.array(snap_u))
@@ -222,7 +278,17 @@ if __name__ == "__main__":
     ap.add_argument("--N", type=int, nargs="*")
     ap.add_argument("--T", type=float)
     ap.add_argument("--wall", type=float, default=np.inf)
+    ap.add_argument("--bound", type=float, help="allowed overshoot of u outside [0, 1] (linear scheme)")
+    ap.add_argument("--tol", type=float, help="time-error tolerance")
+    ap.add_argument("--suffix", default="", help="appended to the result name, e.g. _b05")
+    ap.add_argument("--resume", action="store_true", help="continue from results/<name>.ckpt.pkl")
+    ap.add_argument("--ckpt", type=float, default=600.0, help="checkpoint interval [s]")
     a = ap.parse_args()
+    extra = dict(resume=a.resume, ckpt_every=a.ckpt)
+    if a.bound is not None:
+        extra["bound"] = a.bound
+    if a.tol is not None:
+        extra["tol"] = a.tol
     if a.gpu:
         import cupy as xp
     else:
@@ -232,23 +298,24 @@ if __name__ == "__main__":
     snaps = sorted(fig6 + decades)
     if a.case == "A3000":
         for N in a.N or [64, 128, 256]:
-            run_log(N, 3000.0, a.T or 4e-2, xp, a.wall, snaps, tag="A3000")
+            run_log(N, 3000.0, a.T or 4e-2, xp, a.wall, snaps, tag="A3000" + a.suffix, **extra)
     elif a.case == "A6000":
         for N in a.N or [128, 256]:
-            run_log(N, 6000.0, a.T or 4e-2, xp, a.wall, snaps, tag="A6000")
+            run_log(N, 6000.0, a.T or 4e-2, xp, a.wall, snaps, tag="A6000" + a.suffix, **extra)
     elif a.case == "eps01":
         for N in a.N or [128, 256, 512]:
-            run_log(N, 1e4, a.T or 4e-2, xp, a.wall, snaps, tag="eps01")
+            run_log(N, 1e4, a.T or 4e-2, xp, a.wall, snaps, tag="eps01" + a.suffix, **extra)
     elif a.case == "eps001":
         # separation time scales like 1/alpha^2 (Paper 1 Fig. 6 times x (3000/1e6)^2)
         sep = [t * (3000 / 1e6) ** 2 for t in fig6[:4]]
         for N in a.N or [1024, 2048]:
-            run_log(N, 1e6, a.T or 4e-2, xp, a.wall, sorted(sep + decades), tag="eps001")
+            run_log(N, 1e6, a.T or 4e-2, xp, a.wall, sorted(sep + decades), tag="eps001" + a.suffix, **extra)
     elif a.case.startswith("ga_"):          # Paper 1's time marching: ga_A3000, ga_eps01, ga_eps001
         alpha = dict(A3000=3000.0, A6000=6000.0, eps01=1e4, eps001=1e6)[a.case[3:]]
         sn = snaps if alpha < 1e5 else sorted([t * (3000 / alpha) ** 2 for t in fig6[:4]] + decades)
         for N in a.N or [64]:
-            run_log(N, alpha, a.T or 1.0, xp, a.wall, sn + [0.3, 1.0], tag=a.case, cls=GenAlphaLogCH)
+            run_log(N, alpha, a.T or 1.0, xp, a.wall, sn + [0.3, 1.0], tag=a.case + a.suffix,
+                    cls=GenAlphaLogCH, **extra)
     elif a.case == "paper2":
         run_paper2(xp)
     elif a.case == "paper2res":
