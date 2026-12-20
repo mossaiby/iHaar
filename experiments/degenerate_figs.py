@@ -104,6 +104,34 @@ def fig_snaps(tag, N, name, nmax=8):
     fig.tight_layout(pad=0.3); fig.savefig(os.path.join(FIG, name)); plt.close(fig)
 
 
+def fig_linjac(lin, name="dlc_linjac_eps001.png"):
+    """eps = 0.001, 2048^2: linear scheme from t = 0, then the Jacobian scheme (LinJacLogCH)
+    from the linear run's last checkpoint; progress, step size and the final state."""
+    f = os.path.join(RES, "E19_linjac_eps001_N2048.json")
+    if not os.path.exists(f) or 2048 not in lin:
+        return
+    j = json.load(open(f)); L = j["log"]; d = lin[2048]; r = d["rec"]
+    w0 = d["wall"]
+    fig, axs = plt.subplots(1, 3, figsize=(10, 2.9), gridspec_kw=dict(width_ratios=[1, 1, 0.75]))
+    axs[0].plot(np.array(r["wall"]) / 3600, np.array(r["t"]) * 1e6, label="linear BDF2")
+    tw = np.r_[0.0, L["wall"]]; tt = np.r_[j["start"]["t"], L["t"]]
+    axs[0].plot((w0 + tw) / 3600, tt * 1e6, lw=1.8, label="Jacobian BDF2 (GMRES)")
+    rate = (r["t"][-1] - np.interp(r["wall"][-1] - 3600, r["wall"], r["t"])) / 3600
+    axs[0].plot((w0 + tw) / 3600, (j["start"]["t"] + rate * tw) * 1e6, "k--", lw=0.8, label="linear, extrapolated")
+    axs[0].set_xlabel("wall time [h]"); axs[0].set_ylabel(r"$t$ [$10^{-6}$]"); axs[0].legend(fontsize=6)
+    axs[1].loglog(d["dts"]["t"], d["dts"]["dt"], lw=0.5, label="linear BDF2")
+    axs[1].fill_between(L["t"], L["dt_min"], L["dt_max"], step="pre", alpha=0.3, color="C1",
+                        label="Jacobian BDF2, range per 100 steps")
+    axs[1].set_xlim(1e-7, 5e-6); axs[1].set_ylim(1e-13, 2e-8); axs[1].set_xlabel("$t$"); axs[1].set_ylabel(r"$\Delta t$"); axs[1].legend(fontsize=6)
+    for ax in axs[:2]:
+        ax.grid(alpha=0.3)
+    u = np.load(os.path.join(RES, "E19_linjac_eps001_N2048.npz"))["u_end"]
+    axs[2].imshow(u.T, origin="lower", cmap="jet", vmin=0.0, vmax=1.0, extent=(0, 1, 0, 1))
+    axs[2].set_title(rf"$t={j['t_end'] * 1e6:.2f} \times 10^{{-6}}$", fontsize=8); axs[2].set_xticks([]); axs[2].set_yticks([])
+    fig.suptitle(r"$\varepsilon=0.001$ ($\alpha=10^6$), $N=2048$, GPU", fontsize=9)
+    fig.tight_layout(); fig.savefig(os.path.join(FIG, name)); plt.close(fig)
+
+
 def fig_paper2():
     d = json.load(open(os.path.join(RES, "E19_paper2_cpu.json")))
     fig, axs = plt.subplots(1, len(d) + 1, figsize=(2.0 * (len(d) + 1), 2.1))
@@ -158,7 +186,7 @@ def table_runs(runs, t_cmp):
 
 
 if __name__ == "__main__":
-    A3 = load("A3000"); E1 = load("eps01"); E3 = load("eps001")
+    A3 = load("A3000"); E1 = load("eps01"); E3 = load("eps001_b05")   # bound 0.05; 1024^2 and 2048^2
     cases = [(r"$\alpha=3000$ ($\varepsilon=0.0183$)", A3), (r"$\varepsilon=0.01$ ($\alpha=10^4$)", E1)]
     if E3:
         cases.append((r"$\varepsilon=0.001$ ($\alpha=10^6$)", E3))
@@ -167,7 +195,8 @@ if __name__ == "__main__":
     fig_dt_eps(E1, E3)
     if 128 in A3: fig_snaps("A3000", 128, "dlc_snap_A3000.png")
     if E1: fig_snaps("eps01", max(E1), "dlc_snap_eps01.png")
-    if E3: fig_snaps("eps001", max(E3), "dlc_snap_eps001.png")
+    if E3: fig_snaps("eps001_b05", max(E3), "dlc_snap_eps001.png")
+    fig_linjac(E3)
     GA3 = load("ga_A3000"); GE1 = load("ga_eps01"); GE3 = load("ga_eps001")
     if GA3:
         fig_ga("A3000", A3, GA3, r"$\alpha=3000$ ($\varepsilon=0.0183$)", "dlc_ga_A3000.png")

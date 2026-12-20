@@ -40,7 +40,7 @@
 \maketitle
 
 \begin{abstract}
-This report collects the results of two tasks on the Cahn--Hilliard equation solved with the integrated Haar wavelet collocation (IHWC) discretization of this project. Task~1 is the equation with the degenerate mobility $M = u(1-u)$ and the logarithmic potential with $\theta = 3/2$, for $\varepsilon = 0.01$ and $\varepsilon = 0.001$, and the comparison of its computational cost with the isogeometric method of G\'omez et al.\ \cite{gomez2008isogeometric} (Paper~1). Task~2 is the equation with the quartic potential and unit mobility, and the comparison of its cost with the nonconforming finite element method of Zhang and Wang \cite{zhang2010nonconforming} (Paper~2). For Task~1 we write the flux in a form that contains no logarithm, march it with two integrators on the same spatial discretization (a linear, stabilized, variable-step BDF2 scheme and Paper~1's own generalized-$\alpha$ Newton--GMRES scheme with its adaptive step control), reproduce Paper~1's main example, and run both requested values of $\varepsilon$. For Task~2 we run Paper~2's four examples on its grid spacing and show, with a resolved run of 4.2 million unknowns, that the frozen pattern Paper~2 reports for its Examples~III and IV is grid pinning.
+This report collects the results of two tasks on the Cahn--Hilliard equation solved with the integrated Haar wavelet collocation (IHWC) discretization of this project. Task~1 is the equation with the degenerate mobility $M = u(1-u)$ and the logarithmic potential with $\theta = 3/2$, for $\varepsilon = 0.01$ and $\varepsilon = 0.001$, and the comparison of its computational cost with the isogeometric method of G\'omez et al.\ \cite{gomez2008isogeometric} (Paper~1). Task~2 is the equation with the quartic potential and unit mobility, and the comparison of its cost with the nonconforming finite element method of Zhang and Wang \cite{zhang2010nonconforming} (Paper~2). For Task~1 we write the flux in a form that contains no logarithm, march it with three integrators on the same spatial discretization (a linear, stabilized, variable-step BDF2 scheme, Paper~1's own generalized-$\alpha$ Newton--GMRES scheme with its adaptive step control, and a linearly implicit BDF2 scheme with the full Jacobian), reproduce Paper~1's main example, and run both requested values of $\varepsilon$. At $\varepsilon = 0.001$ on $2048^2$ the step of the linear scheme is held at about $10^{-11}$ by stability; the Jacobian scheme, solved by preconditioned GMRES in single precision, removes this limit and advances 3.7 times faster through coarsening, with the gain growing as the drops coarsen. For Task~2 we run Paper~2's four examples on its grid spacing and show, with a resolved run of 4.2 million unknowns, that the frozen pattern Paper~2 reports for its Examples~III and IV is grid pinning.
 \end{abstract}
 
 \tableofcontents
@@ -55,7 +55,7 @@ The task sheet asks for two sets of computations with the IHWC solver of this pr
 \end{enumerate}
 Neither reference paper reports wall-clock times. We therefore compare step counts, iteration counts and flop models, and give our own wall times for completeness. All runs were made on a laptop with a Ryzen~7 5800U CPU (NumPy) and an RTX~3050~Ti Laptop GPU with $4 \unit{GB}$ of memory (CuPy). The solvers are in \nolinkurl{ihaar/degenerate.py} and \nolinkurl{ihaar/phasefield.py}, the drivers in \nolinkurl{experiments/degenerate_ch.py} and \nolinkurl{experiments/degenerate_figs.py}, the raw results in \nolinkurl{results/E19_*}, and a consistency test in \nolinkurl{tests/test_degenerate.py}.
 
-Section~\ref{sec:Task1Model} sets up the model of Task~1 and its link to Paper~1, and Section~\ref{sec:Task1Method} gives the two time integrators. Section~\ref{sec:Task1Results} validates them on Paper~1's main example and presents the two requested cases, and Section~\ref{sec:Task1Cost} compares the cost with Paper~1. Section~\ref{sec:Task2} covers Task~2, and Section~\ref{sec:Conclusions} summarizes.
+Section~\ref{sec:Task1Model} sets up the model of Task~1 and its link to Paper~1, and Section~\ref{sec:Task1Method} gives the three time integrators. Section~\ref{sec:Task1Results} validates them on Paper~1's main example and presents the two requested cases, and Section~\ref{sec:Task1Cost} compares the cost with Paper~1. Section~\ref{sec:Task2} covers Task~2, and Section~\ref{sec:Conclusions} summarizes.
 
 
 \section{Task 1: model and its link to Paper 1}\label{sec:Task1Model}
@@ -154,7 +154,7 @@ The step size is controlled as in Paper~1's Algorithm~1. A BDF1 solution $u_{\ma
   e = \frac{\|u_{\mathrm{BDF2}} - u_{\mathrm{BDF1}}\|}{\|u_{\mathrm{BDF2}}\|}, \qquad \Delta t \leftarrow \rho \left( \frac{\mathrm{tol}}{e} \right)^{\frac{1}{2}} \Delta t,
 \end{equation}
 %
-and a step is rejected if $e > \mathrm{tol}$, with $\rho = 0.9$. The difference from Paper~1 is $\mathrm{tol} = 2 \times 10^{-5}$ instead of their $10^{-3}$: with $10^{-3}$ the linear scheme lets $u$ overshoot to about $-0.1$ and $1.1$ during spinodal decomposition, whereas Paper~1's fully implicit scheme does not. As a safeguard, a step that leaves $[0,1]$ is rejected and the step is halved.
+and a step is rejected if $e > \mathrm{tol}$, with $\rho = 0.9$. The difference from Paper~1 is $\mathrm{tol} = 2 \times 10^{-5}$ instead of their $10^{-3}$: with $10^{-3}$ the linear scheme lets $u$ overshoot to about $-0.1$ and $1.1$ during spinodal decomposition, whereas Paper~1's fully implicit scheme does not. As a safeguard, a step that leaves $[-b, 1+b]$ is rejected and the step is halved; $b = 0$ in all runs except those at $\varepsilon = 0.001$, where $b = 0.05$ (Section~\ref{subsec:Eps001}).
 
 \subsection{Paper 1's time marching on the IHWC discretization}\label{subsec:GenAlpha}
 
@@ -184,6 +184,57 @@ What differs:
   instead of Paper~1's diagonal (Jacobi) preconditioner of the assembled matrix; this is what a diagonal preconditioner means in a spectral basis, and it captures the stiff fourth-order part;
   \item a Newton failure (no convergence in 10 iterations) halves $\Delta t$; this happened in 7 of 1,223 trial steps on $64^2$ and 29 of 1,113 on $128^2$ at $\alpha = 3000$, and never in the other runs.
 \end{itemize}
+
+\subsection{Linearly implicit BDF2 with the full Jacobian}\label{subsec:LinJac}
+
+At $\varepsilon = 0.001$ neither integrator above reaches late coarsening on a resolved grid in reasonable time (Section~\ref{subsec:Eps001}). The linear scheme's step stays at about $1.1 \times 10^{-11}$ on $2048^2$ whatever the tolerance, so the limit is stability, not accuracy. In the log-free form \eqref{eq:LogFree} the diffusive flux $\nabla u - 4\theta \nabla G$ and the gradient-energy flux $\varepsilon^2 M \nabla \Delta u$ nearly cancel across each interface, and only the second carries the mobility. Treating $M$, or the product $\nabla M \cdot \nabla \Delta u$, explicitly perturbs this balance at a rate of order $1/\varepsilon^2$, which bounds the step. A first remedy, the whole fourth-order operator implicit with the mobility frozen at the extrapolated state (\texttt{LinImplicitLogCH}), removes the stability limit but is inaccurate: on a $256^2$ test at $\varepsilon = 0.01$ its error at the same tolerance is 35 times that of the scheme below (Table~\ref{table:LinJacAccuracy}).
+
+The scheme we use (\texttt{LinJacLogCH}) takes one Newton step per time step from the extrapolated state $\bar u$ of Section~\ref{subsec:Linear}:
+%
+\begin{equation}\label{eq:LinJac}
+  \left( a_0 - \Delta t_n \mathbf{J}(\bar u) \right) \left( u^{n+1} - \bar u \right) = a_1 u^n - a_2 u^{n-1} - a_0 \bar u + \Delta t_n \mathbf{L}(\bar u),
+\end{equation}
+%
+where $\mathbf{L}$ is the operator of \eqref{eq:Residual} and $\mathbf{J}$ its Jacobian, the same matrix-free product (7 DCTs) as in Section~\ref{subsec:GenAlpha}. Since $u^{n+1} - \bar u = O(\Delta t^2)$, the linearization error is of third order and the scheme stays second order. The dependence of the flux on the mobility is now implicit, and no stabilization constants are needed. The local error is estimated with Milne's device, $e = \frac{2}{11} \|u^{n+1} - u^{\mathrm{p}}\| / \|u^{n+1}\|$, with $u^{\mathrm{p}}$ the quadratic extrapolation through $u^n$, $u^{n-1}$ and $u^{n-2}$, so no companion solve is needed; the step update and rejection rule are those of \eqref{eq:ErrorEstimate}. Each step is a single linear solve by right-preconditioned GMRES (restart 40). Three details make it fast:
+\begin{itemize}
+  \item the preconditioner is the diagonal operator $a_0 + \Delta t_n (m + \varepsilon^2 M_{\max} m^2)$ in the DCT basis, with the maximum of $M$ rather than its mean as in \eqref{eq:Preconditioner}; Table~\ref{table:Preconditioner} compares variants;
+  \item GMRES starts from $u^{\mathrm{p}} - \bar u$ instead of zero, which saves about a third of the iterations;
+  \item the correction equation is solved in single precision (Jacobian product, preconditioner and Krylov vectors), while the residual and the state stay in double precision; rounding then only perturbs the $O(\Delta t^2)$ correction (relative change $10^{-7}$ on $2048^2$), and a Jacobian product costs $44 \unit{ms}$ instead of $124 \unit{ms}$ on $2048^2$. The mean mode of the correction is set in double precision, so mass is conserved to $10^{-14}$.
+\end{itemize}
+The GMRES tolerance must be a few times below the step tolerance: on the $256^2$ test, a GMRES tolerance of $10^{-5}$ with a step tolerance of $2 \times 10^{-6}$ causes 84 rejections instead of 3, and $10^{-4}$ makes the step controller fail (14,926 rejections and an error of 0.14). On $2048^2$ we use $\mathrm{tol} = 2 \times 10^{-5}$ (as for the linear scheme) and a GMRES tolerance of $5 \times 10^{-6}$.
+%
+\begin{table}
+  \centering
+  \caption{Accuracy on $256^2$, $\varepsilon = 0.01$, $t = 2 \times 10^{-6}$ (spinodal decomposition), against a linear-scheme reference with $\mathrm{tol} = 2 \times 10^{-8}$ (26,679 steps). Error: relative 2-norm of $u$; CPU.}\label{table:LinJacAccuracy}
+  \begin{tabular}{llllll}
+    \toprule
+    scheme & tol & GMRES tol & steps & GMRES iterations & error \\
+    \midrule
+    frozen mobility & $2 \times 10^{-6}$ & $10^{-8}$ & $922$ & -- & $2.1 \times 10^{-2}$ \\
+    Jacobian & $2 \times 10^{-5}$ & $10^{-8}$ & $262$ & $2{,}275$ & $2.8 \times 10^{-3}$ \\
+    Jacobian & $2 \times 10^{-6}$ & $10^{-8}$ & $547$ & $3{,}379$ & $6.0 \times 10^{-4}$ \\
+    Jacobian & $2 \times 10^{-7}$ & $10^{-8}$ & $1{,}161$ & $5{,}080$ & $1.4 \times 10^{-4}$ \\
+    Jacobian, $M_{\max}$, start from $u^{\mathrm{p}}$ & $2 \times 10^{-6}$ & $10^{-6}$ & $547$ & $1{,}246$ & $8.2 \times 10^{-4}$ \\
+    \quad and single precision & $2 \times 10^{-6}$ & $10^{-6}$ & $547$ & $1{,}249$ & $8.2 \times 10^{-4}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+%
+%
+\begin{table}
+  \centering
+  \caption{GMRES iterations for one step of \eqref{eq:LinJac} on $2048^2$, $\varepsilon = 0.001$ ($t = 4.5 \times 10^{-7}$), for GMRES tolerances of $10^{-6}$ / $10^{-5}$. ``Scaled'' applies the constant-coefficient inverse between diagonal scalings by $(M_{\mathrm{ref}} / M)^{1/2}$.}\label{table:Preconditioner}
+  \begin{tabular}{llllll}
+    \toprule
+    $\Delta t$ & $\bar M$ (mean) & $M_{\max}$ & mean, with second-order term & scaled, mean & scaled, max \\
+    \midrule
+    $10^{-11}$ & $10$ / $6$ & $8$ / $5$ & $9$ / $5$ & $13$ / $10$ & $18$ / $13$ \\
+    $10^{-10}$ & $27$ / $18$ & $21$ / $15$ & $23$ / $16$ & $72$ / $39$ & $97$ / $55$ \\
+    $4.5 \times 10^{-10}$ & $50$ / $35$ & $37$ / $29$ & $40$ / $31$ & $382$ / $237$ & $400$ / $363$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+%
 
 
 \section{Task 1: results}\label{sec:Task1Results}
@@ -310,24 +361,27 @@ The step size of the linear scheme levels off at about $10^{-7}$ after $t \appro
 \begin{figure}
   \centering
   \includegraphics[width=0.8\textwidth]{dlc_dt_eps.png}
-  \caption{Step size of the linear scheme for $\varepsilon = 0.01$ ($256^2$, $512^2$) and $\varepsilon = 0.001$ ($1024^2$).}\label{fig:DtEps}
+  \caption{Step size of the linear scheme for $\varepsilon = 0.01$ ($128^2$--$512^2$) and $\varepsilon = 0.001$ ($1024^2$ and $2048^2$, $b = 0.05$).}\label{fig:DtEps}
 \end{figure}
 %
 
 \subsection{Requested case \texorpdfstring{$\varepsilon = 0.001$ ($\alpha = 10^6$)}{epsilon = 0.001}}\label{subsec:Eps001}
 
-This case needs $N = 1024$ even for $\varepsilon/h = 1$, which is only marginal resolution. We ran the linear scheme with a $30 \unit{min}$ budget, and the generalized-$\alpha$ integrator to steady state, both on the GPU (Table~\ref{table:Eps001}, Figs.~\ref{fig:SnapEps001}--\ref{fig:GaEps001}).
+This case needs $N = 1024$ even for $\varepsilon/h = 1$, which is only marginal resolution; a resolved run needs $N = 2048$ ($\varepsilon/h = 2$, $4.2 \times 10^6$ unknowns), the largest grid the $4 \unit{GB}$ GPU holds for the linear scheme. Table~\ref{table:Eps001} lists the runs, and Figs.~\ref{fig:SnapEps001}--\ref{fig:LinJacEps001} show snapshots and the step-size and cost histories. With the strict bound $b = 0$, the linear scheme on $1024^2$ spends most of its trial steps on bound rejections (20,786 of 20,788 rejections, against 27,534 accepted steps), so all later runs at this $\varepsilon$ use $b = 0.05$.
 %
 \begin{table}
   \centering
-  \caption{Runs for $\varepsilon = 0.001$ ($\alpha = 10^6$) on $1024^2$ ($\varepsilon/h = 1.0$, $1.05 \times 10^6$ unknowns), GPU.}\label{table:Eps001}
+  \caption{Runs for $\varepsilon = 0.001$ ($\alpha = 10^6$), GPU. The Jacobian run starts from the last state of the linear $2048^2$ run. Wall times exclude periods when the laptop slept.}\label{table:Eps001}
   \resizebox{\textwidth}{!}{%
-  \begin{tabular}{lllllllllll}
+  \begin{tabular}{llllllllllll}
     \toprule
-    run & $t$ reached & steps & rejected & wall [s] & $E(10^{-9})$ & $E(10^{-8})$ & $E(10^{-7})$ & $E(10^{-6})$ & $E(3 \times 10^{-6})$ & $E$(end) \\
+    run & $\varepsilon/h$ & $t$ reached & steps & rejected & wall [s] & $E(10^{-9})$ & $E(10^{-8})$ & $E(10^{-7})$ & $E(8.2 \times 10^{-7})$ & $E(3.9 \times 10^{-6})$ & $E(10^{-4})$ \\
     \midrule
-    linear & $3.4 \times 10^{-6}$ & $27{,}534$ & $20{,}788$ & $1{,}800$ & $-0.0187$ & $-0.0366$ & $-0.0475$ & $-0.0531$ & $-0.0546$ & $-0.0546$ \\
-    gen-$\alpha$ & \todo{t} & \todo{n} & \todo{r} & \todo{w} & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+    linear, $1024^2$, $b = 0$ & $1.0$ & $3.4 \times 10^{-6}$ & $27{,}534$ & $20{,}788$ & $1{,}800$ & $-0.0184$ & $-0.0363$ & $-0.0473$ & $-0.0526$ & -- & -- \\
+    linear, $1024^2$, $b = 0.05$ & $1.0$ & $1.0 \times 10^{-4}$ & $74{,}486$ & $50{,}065$ & $4{,}484$ & $-0.0184$ & $-0.0363$ & $-0.0473$ & $-0.0526$ & $-0.0549$ & $-0.0571$ \\
+    gen-$\alpha$, $1024^2$ & $1.0$ & $3.0 \times 10^{-8}$ & $1{,}875$ & $861$ & $23{,}887$ & $-0.0184$ & -- & -- & -- & -- & -- \\
+    linear, $2048^2$, $b = 0.05$ & $2.0$ & $8.2 \times 10^{-7}$ & $72{,}263$ & $237$ & $18{,}687$ & $-0.0188$ & $-0.0351$ & $-0.0462$ & $-0.0517$ & -- & -- \\
+    Jacobian, $2048^2$, from $8.2 \times 10^{-7}$ & $2.0$ & $3.9 \times 10^{-6}$ & $5{,}715$ & $1{,}139$ & $10{,}822$ & -- & -- & -- & $-0.0517$ & $-0.0545$ & -- \\
     \bottomrule
   \end{tabular}}
 \end{table}
@@ -336,27 +390,38 @@ This case needs $N = 1024$ even for $\varepsilon/h = 1$, which is only marginal 
 \begin{figure}
   \centering
   \includegraphics[width=\textwidth]{dlc_snap_eps001.png}
-  \caption{Snapshots of $u$ for $\varepsilon = 0.001$ on $1024^2$, linear scheme ($30 \unit{min}$ budget; plotted on a $512^2$ subsample).}\label{fig:SnapEps001}
+  \caption{Snapshots of $u$ for $\varepsilon = 0.001$ on $2048^2$, linear scheme, up to $t = 8.2 \times 10^{-7}$ (plotted on a $512^2$ subsample).}\label{fig:SnapEps001}
 \end{figure}
 %
 %
 \begin{figure}
   \centering
   \includegraphics[width=\textwidth]{dlc_snap_ga_eps001.png}
-  \caption{Snapshots of $u$ for $\varepsilon = 0.001$ on $1024^2$, generalized-$\alpha$ integrator, up to steady state (plotted on a $512^2$ subsample).}\label{fig:SnapGaEps001}
+  \caption{Snapshots of $u$ for $\varepsilon = 0.001$ on $1024^2$, generalized-$\alpha$ integrator, first $30 \unit{min}$ (plotted on a $512^2$ subsample).}\label{fig:SnapGaEps001}
 \end{figure}
 %
 %
 \begin{figure}
   \centering
   \includegraphics[width=\textwidth]{dlc_ga_eps001.png}
-  \caption{$\varepsilon = 0.001$: step size (left), accepted steps (middle) and wall time (right) of the linear scheme and of the generalized-$\alpha$ integrator on $1024^2$.}\label{fig:GaEps001}
+  \caption{$\varepsilon = 0.001$: step size (left), accepted steps (middle) and wall time (right) of the linear scheme ($1024^2$ and $2048^2$, $b = 0.05$) and of the generalized-$\alpha$ integrator ($1024^2$, first $30 \unit{min}$).}\label{fig:GaEps001}
 \end{figure}
 %
 
-The linear run, in its $30 \unit{min}$, gets far into coarsening: with the $\varepsilon^4$ scaling, $t = 3.4 \times 10^{-6}$ at $\varepsilon = 0.001$ corresponds to $t = 3.4 \times 10^{-2}$ at $\varepsilon = 0.01$. The energy at $10^{-7}$ ($-0.0475$) is that of $\varepsilon = 0.01$ at $10^{-3}$ ($-0.0478$, $256^2$), and $E$ first reaches $-0.0187$ at $t = 1.26 \times 10^{-4}$ ($\alpha = 3000$), $1.17 \times 10^{-5}$ ($\varepsilon = 0.01$) and $1.16 \times 10^{-9}$ ($\varepsilon = 0.001$), as the scaling predicts. The lower late energy ($-0.0546$ against $-0.0524$) and the drops with straight, grid-aligned sides in Fig.~\ref{fig:SnapEps001} are effects of the marginal resolution, also seen on $128^2$ at $\varepsilon = 0.01$ ($-0.0529$). At $\varepsilon/h = 1$ the linear scheme is at the edge of its range: almost all rejections (20,786 of 20,788) come from the bound safeguard, and $u$ touches 0 and 1 to three digits but never leaves $[0,1]$. The mass drift is $6 \times 10^{-14}$. Its step size grows from $4 \times 10^{-11}$ at $10^{-7}$ to $2 \times 10^{-10}$ at $1$--$4 \times 10^{-6}$ (Fig.~\ref{fig:DtEps}). Steady state comes at about $t \approx 10^{-4}$ (the $\varepsilon = 0.01$ value times $10^{-4}$), which at $\Delta t \approx 2 \times 10^{-10}$ is of the order of $10^6$ steps, roughly a day on this GPU, so steady state is impractical for the linear scheme.
+The $1024^2$ run with $b = 0.05$ reaches $t = 10^{-4}$, the expected time of steady state (the $\varepsilon = 0.01$ value times $10^{-4}$), in 75 minutes, but it is under-resolved: $u$ reaches $-0.050$ and $1.049$, two thirds of its trial steps are rejected at the bound, and its energy lies below that of the $2048^2$ run ($-0.0526$ against $-0.0517$ at $8.2 \times 10^{-7}$), as on $128^2$ at $\varepsilon = 0.01$. With the $\varepsilon^4$ scaling, the energies of the two grids at $10^{-9}$--$10^{-7}$ match those of $\varepsilon = 0.01$ at $10^{-5}$--$10^{-3}$ ($-0.0184$, $-0.0370$, $-0.0478$ on $256^2$), and $E$ first reaches $-0.0187$ at $t = 1.26 \times 10^{-4}$ ($\alpha = 3000$), $1.17 \times 10^{-5}$ ($\varepsilon = 0.01$) and $1.16 \times 10^{-9}$ ($\varepsilon = 0.001$), as the scaling predicts.
 
-\todo{gen-alpha eps=0.001 paragraph}
+On $2048^2$ the linear scheme rejects only 237 trial steps, and $u$ stays in $[-0.029, 1.050]$, leaving $[0,1]$ only during spinodal decomposition. Its step, however, levels off at $1.1 \times 10^{-11}$ from $t \approx 2 \times 10^{-7}$ on and does not grow with coarsening (Figs.~\ref{fig:DtEps} and \ref{fig:LinJacEps001}); lowering the tolerance does not change it, so this is the stability limit of Section~\ref{subsec:LinJac}. On the under-resolved $1024^2$ grid the step keeps growing instead ($10^{-10}$ at $2$--$8 \times 10^{-7}$, $5 \times 10^{-10}$ at $10^{-5}$--$10^{-4}$), so the limit appears only once the interfaces are resolved. At $258 \unit{ms}$ per trial step (the run was partly slowed by thermal throttling; $147 \unit{ms}$ on a cool GPU), the run reached $8.2 \times 10^{-7}$ in 5.2 hours, and $10^{-4}$ would take about 15 days.
+
+The generalized-$\alpha$ integrator does not help here. On $1024^2$ its steps are only 3--5 times the linear scheme's during spinodal decomposition (Fig.~\ref{fig:GaEps001}), while each costs $3.9 \unit{s}$, 110 times a linear trial step (two solves of about 3.5 Newton iterations with 13 GMRES iterations each), and from $t \approx 3 \times 10^{-9}$ on Algorithm~1 rejects nearly half of its trial steps. It reached $3.0 \times 10^{-8}$ in 6.6 hours, where the linear scheme on the same grid needs under $3 \unit{min}$, and we stopped it. With Paper~1's tolerance of $10^{-3}$ the step is limited by the accuracy of the backward-Euler/generalized-$\alpha$ pair during the fast early dynamics, and the cost per step does not pay for itself until the step can grow, which at $\varepsilon = 0.001$ only happens far into coarsening.
+
+The Jacobian scheme of Section~\ref{subsec:LinJac} was run for 3 hours from the last state of the linear $2048^2$ run (Fig.~\ref{fig:LinJacEps001}). It advanced from $8.2 \times 10^{-7}$ to $3.9 \times 10^{-6}$, 3.7 times as far as the linear scheme would have in the same time at its rate of $7.7 \times 10^{-11}$ per second. Between drop disappearances its step reaches $0.5$--$6 \times 10^{-9}$, 50 to 500 times the linear step; each disappearance forces it down to about $5 \times 10^{-12}$ for some tens of steps, and 17\% of the trial steps are rejected. A trial step costs $1.6 \unit{s}$ with 20 GMRES iterations on average (11 at the start, up to 45 at the end, as the step grows). The rate of progress rose from $1.8 \times 10^{-10}$ to $3.7 \times 10^{-10}$ per second during the run, roughly like $t^{0.4}$; extrapolating, $t = 10^{-4}$ would take 1.4--3.5 days (the lower figure if the trend holds, the upper at the final rate), against about 14 days for the linear scheme from the same state. In a fair test from the same state at $t = 4.3 \times 10^{-7}$, earlier in coarsening where drops disappear more often, the Jacobian scheme advanced $9.3 \times 10^{-8}$ in $15 \unit{min}$ against $7.0 \times 10^{-8}$ for the linear scheme, a gain of only 1.3; the advantage grows as the drops coarsen. The energy at $3.9 \times 10^{-6}$ is $-0.0545$, $u$ stays in $[0.06, 0.93]$, and the mass drift over the run is $3 \times 10^{-14}$.
+%
+\begin{figure}
+  \centering
+  \includegraphics[width=\textwidth]{dlc_linjac_eps001.png}
+  \caption{$\varepsilon = 0.001$ on $2048^2$: simulated time against wall time (left) for the linear scheme from $t = 0$ and the Jacobian scheme from its last state, with the linear scheme's final rate extrapolated (dashed); step size (middle), for the Jacobian scheme as the range over each block of 100 accepted steps; and $u$ at the end of the Jacobian run (right, $512^2$ subsample).}\label{fig:LinJacEps001}
+\end{figure}
+%
 
 
 \section{Task 1: computational cost against Paper 1}\label{sec:Task1Cost}
@@ -396,7 +461,7 @@ Table~\ref{table:LinearCostA3000} gives the step counts of the linear scheme at 
 
 A generalized-$\alpha$ trial step costs two nonlinear solves of about 3 Newton iterations and 25 GMRES iterations each, so about $2 \times 3 \times 25 \times 7 \approx 1000$ DCTs plus the Krylov orthogonalization. That is about 130 times the 8 DCTs of a linear step; the measured ratio of times per trial step ($127 \unit{ms}$ against $0.44 \unit{ms}$ on $64^2$) is about 290, because the orthogonalization over up to 60 Krylov vectors adds work that the DCT count does not show. Against Paper~1 itself, our implicit integrator needs about as many steps and Newton iterations, and slightly fewer Krylov iterations, so the work per step is set by the cost of a Jacobian product: 7 DCTs (about $7 \times 2.5 \log_2 N^2$ flops per DOF, about 250 on $128^2$) against a sparse product with 25 non-zeros per row (about 50 flops per DOF) plus element-level assembly in Paper~1. Paper~1's product is cheaper, but it assembles the tangent at every Newton iteration, and we never assemble. Overall the two implicit codes cost the same order per DOF per step, about $10^4$ flops.
 
-Table~\ref{table:StepsEps} compares the two integrators across grids and $\varepsilon$. The times at $\varepsilon = 0.001$ are multiplied by $10^4$ (the $\varepsilon^4$ scaling) so that each column is the same stage of the dynamics.
+Table~\ref{table:StepsEps} compares the integrators across grids and $\varepsilon$. The times at $\varepsilon = 0.001$ are multiplied by $10^4$ (the $\varepsilon^4$ scaling) so that each column is the same stage of the dynamics.
 %
 \begin{table}
   \centering
@@ -409,28 +474,30 @@ Table~\ref{table:StepsEps} compares the two integrators across grids and $\varep
     gen-$\alpha$, $128^2$, CPU & $257$ ($47$) & $712$ ($241$) & $1{,}147$ ($559$) & $1{,}442$ ($995$) & $1{,}494$ ($1{,}337$) at $t = 5$ \\
     gen-$\alpha$, $256^2$, CPU & $258$ ($264$) & $705$ ($1{,}063$) & $1{,}110$ ($2{,}533$) & -- & -- \\
     gen-$\alpha$, $512^2$, GPU & $255$ ($287$) & $695$ ($1{,}699$) & -- & -- & -- \\
-    gen-$\alpha$, $1024^2$, GPU, $\varepsilon = 0.001$ & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+    gen-$\alpha$, $1024^2$, GPU, $\varepsilon = 0.001$ & $257$ ($772$) & $\approx 960$ ($\approx 7{,}100$) & -- & -- & stopped at $3.0 \times 10^{-8}$ \\
     linear, $128^2$, CPU & $1{,}216$ ($3.6$) & $2{,}451$ ($7.7$) & $3{,}911$ ($12$) & $17{,}413$ ($48$) & unreachable \\
     linear, $256^2$, CPU & $1{,}160$ ($8.8$) & $2{,}420$ ($23$) & $9{,}816$ ($83$) & $86{,}149$ ($618$) & unreachable \\
     linear, $512^2$, GPU & $1{,}173$ ($16$) & $2{,}370$ ($34$) & $10{,}000$ ($123$) & $92{,}338$ ($984$) & unreachable \\
-    linear, $1024^2$, GPU, $\varepsilon = 0.001$ & $1{,}258$ ($47$) & $3{,}538$ ($159$) & $9{,}006$ ($525$) & $19{,}494$ ($1{,}246$) & $\approx 10^6$ (estimate) \\
+    linear, $1024^2$, GPU, $\varepsilon = 0.001$, $b = 0.05$ & $1{,}241$ ($44$) & $2{,}803$ ($104$) & $5{,}797$ ($269$) & $13{,}965$ ($763$) & $74{,}486$ ($4{,}484$) at $10^{-4}$ \\
+    linear, $2048^2$, GPU, $\varepsilon = 0.001$, $b = 0.05$ & $1{,}222$ ($180$) & $2{,}714$ ($415$) & $10{,}844$ ($1{,}741$) & -- & $\approx 9 \times 10^6$ (estimate) \\
+    \quad then Jacobian from $8.2 \times 10^{-7}$ & -- & -- & -- & $73{,}133$ ($19{,}809$) & 1.4--3.5 days (estimate) \\
     \bottomrule
   \end{tabular}}
 \end{table}
 %
 
-\todo{reading of Table StepsEps with final eps=0.001 numbers}
+The step counts of generalized-$\alpha$ to a given stage are nearly independent of the grid at $\varepsilon = 0.01$, but at $\varepsilon = 0.001$ the integrator needs about four times as many steps to reach $10^{-8}$ (the stage of $10^{-4}$ at $\varepsilon = 0.01$), because Algorithm~1 rejects nearly half of its trial steps there; at $3.9 \unit{s}$ per trial step, it is then the most expensive of the three integrators by far. The linear scheme takes about the same number of steps per stage at both values of $\varepsilon$ up to $10^{-7}$; after that, on the resolved $2048^2$ grid, its step stays at $1.1 \times 10^{-11}$, and the remaining $10^{-4}$ would take about $9 \times 10^6$ steps. The Jacobian scheme removes this limit (Section~\ref{subsec:Eps001}): it reached $10^{-6}$ after 870 of its own steps and is the only one of the three that can bring the resolved $\varepsilon = 0.001$ run to steady state in days rather than weeks.
 
 \subsection{GPU}\label{subsec:GPU}
 
-The same code runs on the GPU through CuPy. Table~\ref{table:GPU} gives the time per trial step. For the linear scheme the GPU is about three times cheaper per unknown, and it handles four times the unknowns of the CPU at 1.5 times the time per step. Below about $10^5$ unknowns the GPU is limited by kernel-launch latency and is no faster than the CPU (Section~\ref{subsec:Paper2GPU}). For generalized-$\alpha$ the gain is four to eight times per unknown; the $1024^2$ run at $\varepsilon = 0.001$ also needs fewer GMRES iterations per Newton iteration (\todo{n} against 30 on $128^2$ at $\varepsilon = 0.01$). The Krylov orthogonalization (dot products and vector updates over up to 60 basis vectors) keeps the GPU less busy than the DCTs alone would. With $4 \unit{GB}$ of memory, the linear scheme fits $4.2 \times 10^6$ unknowns (Section~\ref{subsec:Paper2Resolved}), while generalized-$\alpha$ stores 60 Krylov vectors and fits about 1--$2 \times 10^6$.
+The same code runs on the GPU through CuPy. Table~\ref{table:GPU} gives the time per trial step. For the linear scheme the GPU is about three times cheaper per unknown, and it handles four times the unknowns of the CPU at 1.5 times the time per step. Below about $10^5$ unknowns the GPU is limited by kernel-launch latency and is no faster than the CPU (Section~\ref{subsec:Paper2GPU}). For generalized-$\alpha$ the gain is four to eight times per unknown; the $1024^2$ run at $\varepsilon = 0.001$ also needs fewer GMRES iterations per Newton iteration (13 against 30 on $128^2$ at $\varepsilon = 0.01$). The Jacobian scheme in single precision costs about 10 times a linear trial step per unknown, set mainly by its 11--45 GMRES iterations. The Krylov orthogonalization (dot products and vector updates over up to 60 basis vectors) keeps the GPU less busy than the DCTs alone would. With $4 \unit{GB}$ of memory, the linear scheme fits $4.2 \times 10^6$ unknowns (Section~\ref{subsec:Paper2Resolved}), while generalized-$\alpha$ stores 60 Krylov vectors and fits about 1--$2 \times 10^6$.
 %
 \begin{table}
   \centering
-  \caption{Time per trial step on the CPU and the GPU, $\varepsilon = 0.01$ ($1024^2$: $\varepsilon = 0.001$).}\label{table:GPU}
+  \caption{Time per trial step on the CPU and the GPU, $\varepsilon = 0.01$ ($1024^2$ and $2048^2$: $\varepsilon = 0.001$).}\label{table:GPU}
   \begin{tabular}{llllll}
     \toprule
-    integrator & grid & device & unknowns & ms per trial step & ns per unknown per trial step \\
+    integrator & grid & device & unknowns & ms per trial step & ns per unknown \\
     \midrule
     linear & $256^2$ & CPU & $6.6 \times 10^4$ & $7.1$ & $108$ \\
     linear & $512^2$ & GPU & $2.6 \times 10^5$ & $10.5$ & $40$ \\
@@ -438,7 +505,9 @@ The same code runs on the GPU through CuPy. Table~\ref{table:GPU} gives the time
     gen-$\alpha$ & $128^2$ & CPU & $1.6 \times 10^4$ & $640$ & $39{,}000$ \\
     gen-$\alpha$ & $256^2$ & CPU & $6.6 \times 10^4$ & $1{,}990$ & $30{,}000$ \\
     gen-$\alpha$ & $512^2$ & GPU & $2.6 \times 10^5$ & $2{,}100$ & $8{,}000$ \\
-    gen-$\alpha$ & $1024^2$ & GPU & $1.0 \times 10^6$ & \todo{} & \todo{} \\
+    gen-$\alpha$ & $1024^2$ & GPU & $1.0 \times 10^6$ & $3{,}936$ & $3{,}750$ \\
+    linear & $2048^2$ & GPU & $4.2 \times 10^6$ & $147$ & $35$ \\
+    Jacobian (single) & $2048^2$ & GPU & $4.2 \times 10^6$ & $1{,}580$ & $377$ \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -563,11 +632,13 @@ The resolved run does not freeze. The whole domain decomposes at $t \approx 10^{
 
 For Task~1, the IHWC discretization solves the Cahn--Hilliard equation with degenerate mobility and logarithmic potential with $u$ inside $(0,1)$ at every accepted step and mass conserved to $10^{-14}$--$10^{-11}$. Writing the flux without the logarithm \eqref{eq:LogFree} removes the singularity from the discrete equations. The method reproduces Paper~1's $\alpha = 3000$ example (energy, step-size history and coarsening sequence) and runs the requested cases $\varepsilon = 0.01$ ($\alpha = 10^4$) and $\varepsilon = 0.001$ ($\alpha = 10^6$). In Paper~1's time units the dynamics scale like $\varepsilon^4$, and the grid needed scales like $1/\varepsilon$ per direction: $256^2$ for $\varepsilon = 0.01$ and at least $1024^2$ for $\varepsilon = 0.001$.
 
-Two time integrators were compared on the same discretization. The linear, stabilized, variable-step BDF2 scheme costs about 400 flops per DOF per step, 25--50 times less than Paper~1's Newton--GMRES step, and is the cheapest way through spinodal decomposition and early coarsening: Paper~1's example to $t = 1.5 \times 10^{-2}$ in 3--20~s on a laptop CPU, and $\varepsilon = 0.01$ to $10^{-2}$ in 48~s ($128^2$) or 10 minutes ($256^2$). Its step stops growing once coarsening starts (at about $10^{-6}$, $10^{-7}$ and $2 \times 10^{-10}$ for the three cases), so it cannot reach steady state. Paper~1's generalized-$\alpha$ integrator with Algorithm~1 needs about as many steps as Paper~1 (1.2--1.5 times, the same 3 Newton iterations, and 22--29 GMRES iterations against 30--40), independently of the grid and of $\varepsilon$, and reaches steady state: $\alpha = 3000$ in 917 steps (2.6 minutes, $64^2$), $\varepsilon = 0.01$ in 1,494 steps (22 minutes, $128^2$), and $\varepsilon = 0.001$ in \todo{n} steps (\todo{time}, $1024^2$, GPU). Its cost per DOF per step is of the same order as Paper~1's, about $10^4$ flops. The best strategy is a hybrid: the linear scheme up to the end of early coarsening, then generalized-$\alpha$.
+Two time integrators were compared on the same discretization. The linear, stabilized, variable-step BDF2 scheme costs about 400 flops per DOF per step, 25--50 times less than Paper~1's Newton--GMRES step, and is the cheapest way through spinodal decomposition and early coarsening: Paper~1's example to $t = 1.5 \times 10^{-2}$ in 3--20~s on a laptop CPU, and $\varepsilon = 0.01$ to $10^{-2}$ in 48~s ($128^2$) or 10 minutes ($256^2$). Its step stops growing once coarsening starts (at about $10^{-6}$, $10^{-7}$ and $2 \times 10^{-10}$ for the three cases), so it cannot reach steady state. Paper~1's generalized-$\alpha$ integrator with Algorithm~1 needs about as many steps as Paper~1 (1.2--1.5 times, the same 3 Newton iterations, and 22--29 GMRES iterations against 30--40), independently of the grid and of $\varepsilon$, and reaches steady state: $\alpha = 3000$ in 917 steps (2.6 minutes, $64^2$), and $\varepsilon = 0.01$ in 1,494 steps (22 minutes, $128^2$). Its cost per DOF per step is of the same order as Paper~1's, about $10^4$ flops. At $\varepsilon = 0.001$, however, Algorithm~1 rejects nearly half of its trial steps from $t \approx 3 \times 10^{-9}$ on, and the run reached only $3.0 \times 10^{-8}$ in 6.6 hours on $1024^2$.
+
+On the resolved $2048^2$ grid at $\varepsilon = 0.001$, the step of the linear scheme is held at $1.1 \times 10^{-11}$ by a stability limit of the explicit mobility, not by accuracy. A third integrator, a linearly implicit BDF2 scheme that takes one Newton step with the full Jacobian per time step, removes this limit. Solved by GMRES with a spectral preconditioner built from the largest mobility, and with the Krylov work in single precision, it needs 11--45 GMRES iterations per step and takes steps 50--500 times the linear ones between drop disappearances. In 3 hours it advanced from $8.2 \times 10^{-7}$ to $3.9 \times 10^{-6}$, 3.7 times the progress of the linear scheme, with the gain growing as the drops coarsen; reaching $t = 10^{-4}$ would take an estimated 1.4--3.5 days of laptop GPU time, against about 14 days for the linear scheme. The best strategy is therefore a hybrid: the linear scheme through spinodal decomposition and early coarsening, then an implicit integrator, generalized-$\alpha$ for moderate $\varepsilon$ and the linearly implicit Jacobian scheme for small $\varepsilon$ on fine grids.
 
 For Task~2, at Paper~2's grid spacing we use a third of its unknowns, a second-order scheme against a first-order one, and four DCTs per step against, at best, a sparse factorization and two triangular solves. The cost per unknown per step is comparable (about 130 against 100--200 flops), and all four of Paper~2's examples run in 74~s on a laptop CPU. Example~I agrees with Paper~2's energy curve to plotting accuracy. Examples~III and IV are under-resolved on Paper~2's mesh ($\varepsilon/h = 0.1$), and the frozen pattern Paper~2 reports is grid pinning: the resolved run ($2048^2$, 4.2 million unknowns, 6.6 minutes on a $4 \unit{GB}$ laptop GPU) decomposes at the true spinodal wavelength and keeps coarsening.
 
-Three caveats apply. Paper~1 and Paper~2 give no wall times, so the comparison with them rests on step counts and flop models, not on seconds. We use Neumann conditions where Paper~1 uses periodic ones, and different random initial data, so the late coarsening differs in detail. Finally, the generalized-$\alpha$ runs on $256^2$ and $512^2$ at $\varepsilon = 0.01$ and the linear run at $\varepsilon = 0.001$ stopped at their time budgets before steady state.
+Three caveats apply. Paper~1 and Paper~2 give no wall times, so the comparison with them rests on step counts and flop models, not on seconds. We use Neumann conditions where Paper~1 uses periodic ones, and different random initial data, so the late coarsening differs in detail. Finally, the generalized-$\alpha$ runs on $256^2$ and $512^2$ at $\varepsilon = 0.01$ and all resolved runs at $\varepsilon = 0.001$ stopped at their time budgets before steady state; the only $\varepsilon = 0.001$ run that reached $t = 10^{-4}$ is the under-resolved $1024^2$ one, and the time to steady state on $2048^2$ is an extrapolation.
 
 
 \bibliographystyle{unsrtnat}
