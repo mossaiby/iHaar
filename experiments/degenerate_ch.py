@@ -15,7 +15,7 @@ import json, os, pickle, sys, time, argparse
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from ihaar.degenerate import DegenerateLogCH, GenAlphaLogCH
+from ihaar.degenerate import DegenerateLogCH, GenAlphaLogCH, LinJacLogCH
 from ihaar.phasefield import SAVPhaseField
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
@@ -37,19 +37,29 @@ def coarse(u, nmax=512):
 
 
 def run_log(N, alpha, T, xp=np, wall_max=np.inf, snaps=(), seed=0, tag="", cls=None,
-            resume=False, ckpt_every=600.0, **kw):
+            resume=False, ckpt_every=600.0, noise_N=None, init=None, **kw):
     """Integrate to t_G = T (Paper 1 units), until wall_max seconds, or until the
     file results/<name>.stop appears (then the results are written as usual).
     The state is saved to results/<name>.ckpt.pkl every ckpt_every seconds and
-    at the end; resume=True continues from it."""
+    at the end; resume=True continues from it.
+    noise_N: draw the random initial data on a noise_N^2 grid and repeat each value
+    on (N/noise_N)^2 points, so that runs on refined grids start from the same data.
+    init: pickle with a solver state (key "state") to start from instead."""
     eps = alpha ** -0.5
     name = f"E19_{tag}_N{N}"
     ckpt = os.path.join(RES, name + ".ckpt.pkl")
     stopfile = os.path.join(RES, name + ".stop")
     s = (cls or DegenerateLogCH)(N, eps, xp=xp, dt0=1e-3 / alpha ** 2 * alpha, **kw)  # dt0_G = 1e-3/alpha^2
     rng = np.random.default_rng(seed)
-    u0 = CBAR + rng.uniform(-NOISE, NOISE, (N, N))
+    n0 = noise_N or N
+    u0 = CBAR + rng.uniform(-NOISE, NOISE, (n0, n0))
+    if n0 != N:
+        u0 = np.kron(u0, np.ones((N // n0, N // n0)))
     s.initialize(xp.asarray(u0))
+    if init and not resume:
+        with open(init, "rb") as fh:
+            s.set_state(pickle.load(fh)["state"])
+        print(f"  {tag} N={N}: started from {os.path.basename(init)} at t_G={s.t / alpha:.3e}", flush=True)
     m0 = s.mass()
     rec = dict(t=[], E=[], M2=[], M3=[], M10=[], umin=[], umax=[], steps=[], wall=[],
                rej=[], rej_bound=[], rej_err=[], rej_newton=[], newton=[], gmres=[])
@@ -283,6 +293,8 @@ if __name__ == "__main__":
     ap.add_argument("--suffix", default="", help="appended to the result name, e.g. _b05")
     ap.add_argument("--resume", action="store_true", help="continue from results/<name>.ckpt.pkl")
     ap.add_argument("--ckpt", type=float, default=600.0, help="checkpoint interval [s]")
+    ap.add_argument("--noise-N", dest="noise_N", type=int, help="grid of the random initial data (lj_eps001)")
+    ap.add_argument("--init", help="pickle with a solver state to start from (lj_eps001)")
     a = ap.parse_args()
     extra = dict(resume=a.resume, ckpt_every=a.ckpt)
     if a.bound is not None:
@@ -316,6 +328,13 @@ if __name__ == "__main__":
         for N in a.N or [64]:
             run_log(N, alpha, a.T or 1.0, xp, a.wall, sn + [0.3, 1.0], tag=a.case + a.suffix,
                     cls=GenAlphaLogCH, **extra)
+    elif a.case == "lj_eps001":            # linearly implicit Jacobian BDF2 (GMRES in float32)
+        sep = [t * (3000 / 1e6) ** 2 for t in fig6[:4]]
+        lj = dict(tol=a.tol or 2e-5, gmres_tol=5e-6, mbar="max", guess=True, single=True,
+                  noise_N=a.noise_N, init=a.init, resume=a.resume, ckpt_every=a.ckpt)
+        for N in a.N or [4096]:
+            run_log(N, 1e6, a.T or 1e-4, xp, a.wall, sorted(sep + decades + [2e-6, 5e-6, 2e-5, 5e-5]),
+                    tag="lj_eps001" + a.suffix, cls=LinJacLogCH, **lj)
     elif a.case == "paper2":
         run_paper2(xp)
     elif a.case == "paper2res":

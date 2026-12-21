@@ -259,9 +259,11 @@ class NeumannDCT:
     eigenvalues lam_k = 8 mu_k / (h^2 (8 + mu_k)), mu_k = -4 sin^2(pi k / 2N).
     O(N^d log N) per transform.  Works with numpy (scipy.fft) or cupy (cupyx)."""
 
-    def __init__(self, N, dim, h, order=2, xp=np, dtype=None, scheme=None):
+    def __init__(self, N, dim, h, order=2, xp=np, dtype=None, scheme=None, fast=True):
         """scheme (optional, for comparisons): 'ihwc2', 'ihwc4' (default via order),
-        'fd2' (3-point), 'pade4' (classical compact 4th order), 'spectral' (cosine)."""
+        'fd2' (3-point), 'pade4' (classical compact 4th order), 'spectral' (cosine).
+        fast: on the GPU in 2D with even N, use ihaar.gpu_dct (rfft with fused
+        reordering and twiddle kernels, 2-3x faster than cupyx dctn/idctn)."""
         self.xp, self.d = xp, dim
         lam = laplacian_symbol(N, h, scheme or ("ihwc4" if order == 4 else "ihwc2"))
         lam = xp.asarray(lam, dtype=dtype or xp.float64)
@@ -276,11 +278,19 @@ class NeumannDCT:
             if not hasattr(fft, "dctn"):
                 raise RuntimeError("this CuPy version has no cupyx.scipy.fft.dctn; use transform='gemm'")
         self.fft = fft
+        self.fast = None
+        if fast and xp is not np and dim == 2 and N % 2 == 0:
+            from .gpu_dct import FastDCT2
+            self.fast = FastDCT2()
 
     def to_hat(self, F):
+        if self.fast is not None and F.ndim == 2:
+            return self.fast.dctn(F)
         return self.fft.dctn(F, type=2, norm="ortho")
 
     def from_hat(self, G):
+        if self.fast is not None and G.ndim == 2:
+            return self.fast.idctn(G)
         return self.fft.idctn(G, type=2, norm="ortho")
 
     def solve_diag(self, F, symbol):

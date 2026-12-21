@@ -290,23 +290,35 @@ class GenAlphaLogCH(DegenerateLogCH):
             r = b - A(x0)
         its = 0
         P = Pinv if callable(Pinv) else (lambda v: Pinv * v)
+        shape, m = b.shape, self.restart
+        host = (lambda a: a.get()) if hasattr(b, "get") else np.asarray
+        V = xp.empty((m + 1, b.size), dtype=b.dtype)      # Krylov basis, one row per vector
         while True:
             beta = float(xp.sqrt((r * r).sum()))
             if beta <= tol * bnorm or its >= self.gmres_max:
                 return x, its
-            m = self.restart
-            V = [r / beta]
+            V[0] = r.ravel() / beta
             H = np.zeros((m + 1, m))
             cs, sn = np.zeros(m), np.zeros(m)
             g = np.zeros(m + 1); g[0] = beta
             k = 0
             for k in range(m):
-                w = A(P(V[k]))                             # z_k = Pinv v_k is not stored
-                for i in range(k + 1):                     # modified Gram-Schmidt
-                    H[i, k] = float((w * V[i]).sum())
-                    w = w - float(H[i, k]) * V[i]
-                H[k + 1, k] = float(xp.sqrt((w * w).sum()))
-                V.append(w / float(H[k + 1, k]) if H[k + 1, k] > 0 else w)
+                w = A(P(V[k].reshape(shape))).ravel()      # z_k = Pinv v_k is not stored
+                # classical Gram-Schmidt as two matrix-vector products, repeated once
+                # if the norm drops by more than 1/0.7 (DGKS); one host sync per pass
+                Vk = V[:k + 1]
+                nw0 = xp.sqrt(w @ w)
+                h = Vk @ w
+                w -= Vk.T @ h
+                hv = host(xp.concatenate([h, nw0[None], xp.sqrt(w @ w)[None]])).astype(float)
+                hk, n0, n1 = hv[:k + 1], hv[k + 1], hv[k + 2]
+                if n1 < 0.7 * n0:
+                    h2 = Vk @ w
+                    w -= Vk.T @ h2
+                    hv = host(xp.concatenate([h2, xp.sqrt(w @ w)[None]])).astype(float)
+                    hk, n1 = hk + hv[:k + 1], hv[k + 1]
+                H[:k + 1, k], H[k + 1, k] = hk, n1
+                V[k + 1] = w / float(n1) if n1 > 0 else w
                 for i in range(k):                         # apply old rotations
                     t = cs[i] * H[i, k] + sn[i] * H[i + 1, k]
                     H[i + 1, k] = -sn[i] * H[i, k] + cs[i] * H[i + 1, k]
@@ -320,10 +332,8 @@ class GenAlphaLogCH(DegenerateLogCH):
                     break
             n = k + 1
             y = np.linalg.solve(np.triu(H[:n, :n]), g[:n])
-            dx = float(y[0]) * V[0]                       # Python floats keep float32 vectors float32
-            for i in range(1, n):
-                dx = dx + float(y[i]) * V[i]
-            x = x + P(dx)                                  # Pinv is linear and fixed: sum y_i z_i = Pinv sum y_i v_i
+            dx = (V[:n].T @ xp.asarray(y, dtype=b.dtype)).reshape(shape)
+            x = x + P(dx)                                # Pinv is linear and fixed: sum y_i z_i = Pinv sum y_i v_i
             r = b - A(x)
 
     # -- one nonlinear solve (generalized-alpha, or backward Euler) -------
