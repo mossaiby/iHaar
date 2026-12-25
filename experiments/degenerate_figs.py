@@ -132,6 +132,63 @@ def fig_linjac(lin, name="dlc_linjac_eps001.png"):
     fig.tight_layout(); fig.savefig(os.path.join(FIG, name)); plt.close(fig)
 
 
+def fig_eps001_grids():
+    """eps = 0.001 to t = 1e-4: the 4096^2 Jacobian run against the 2048^2 and 1024^2 runs."""
+    from ch_anisotropy import a4_grad
+    names = {1024: ["E19_eps001_b05_N1024"], 2048: ["E19_eps001_b05_N2048", "E19_lj_eps001_cont_N2048"],
+             4096: ["E19_lj_eps001_N4096"]}
+    if not all(os.path.exists(os.path.join(RES, f + e)) for v in names.values() for f in v for e in (".json", ".npz")):
+        return
+    D, snap = {}, {}
+    for N, fs in names.items():
+        D[N] = [json.load(open(os.path.join(RES, f + ".json"))) for f in fs]
+        snap[N] = []
+        for f in fs:
+            z = np.load(os.path.join(RES, f + ".npz"))
+            snap[N] += list(zip(z["t"], z["u"]))
+
+    def at(N, t):
+        ti, u = min(snap[N], key=lambda x: abs(np.log(x[0] / t)))
+        assert abs(ti / t - 1) < 0.02, (N, t, ti)
+        return u
+
+    def show(ax, u, title):
+        ax.imshow(u.T, origin="lower", cmap="jet", vmin=0.0, vmax=1.0, extent=(0, 1, 0, 1), interpolation="nearest")
+        ax.set_title(title, fontsize=8); ax.set_xticks([]); ax.set_yticks([])
+
+    def lab(t):
+        e = int(np.floor(np.log10(t) + 1e-9)); m = round(t / 10.0 ** e)
+        return rf"$t=10^{{{e}}}$" if m == 1 else rf"$t={m}\times10^{{{e}}}$"
+
+    fig, axs = plt.subplots(2, 4, figsize=(9, 4.8))
+    for ax, t in zip(axs.flat, (1e-8, 1e-7, 1e-6, 5e-6, 1e-5, 2e-5, 5e-5, 1e-4)):
+        show(ax, at(4096, t), lab(t))
+    fig.subplots_adjust(left=0.01, right=0.99, bottom=0.01, top=0.93, wspace=0.05, hspace=0.16); fig.savefig(os.path.join(FIG, "dlc_snap_lj_eps001.png")); plt.close(fig)
+
+    fig, axs = plt.subplots(2, 3, figsize=(7.2, 5.0))
+    for row, t in zip(axs, (1e-5, 1e-4)):
+        for ax, N in zip(row, names):
+            show(ax, at(N, t), rf"$N={N}$, {lab(t)}")
+    fig.subplots_adjust(left=0.01, right=0.99, bottom=0.01, top=0.94, wspace=0.05, hspace=0.12); fig.savefig(os.path.join(FIG, "dlc_grid_eps001.png")); plt.close(fig)
+
+    fig, axs = plt.subplots(1, 3, figsize=(10, 2.9))
+    for c, N in zip(("C0", "C1", "C2"), names):
+        for i, d in enumerate(D[N]):
+            r = d["rec"]; l = rf"$N={N}$" if i == 0 else None
+            axs[0].semilogx(r["t"][1:], r["E"][1:], c, label=l)
+            t, dt = np.array(d["dts"]["t"]), np.array(d["dts"]["dt"])
+            e = np.logspace(-10, -4, 61); k = np.digitize(t, e)      # median step per bin of log t
+            b = [j for j in range(1, len(e)) if (k == j).sum() >= 5]
+            axs[1].loglog([np.sqrt(e[j - 1] * e[j]) for j in b], [np.median(dt[k == j]) for j in b], c, label=l)
+        q = [(t, a4_grad(np.asarray(u, float))[0]) for t, u in snap[N] if t > 5e-7]
+        axs[2].semilogx(*zip(*q), c + "o-", ms=3, label=rf"$N={N}$")
+    axs[0].set_xlim(1e-7, 1.2e-4); axs[0].set_ylim(-0.0575, -0.045); axs[0].set_ylabel("free energy $E$")
+    axs[1].set_ylabel(r"median $\Delta t$"); axs[2].set_ylabel(r"grid anisotropy $a_4$"); axs[2].set_ylim(-0.05, 1.0)
+    for ax in axs:
+        ax.set_xlabel("$t$"); ax.grid(alpha=0.3); ax.legend(fontsize=7)
+    fig.tight_layout(); fig.savefig(os.path.join(FIG, "dlc_lj_eps001.png")); plt.close(fig)
+
+
 def fig_paper2():
     d = json.load(open(os.path.join(RES, "E19_paper2_cpu.json")))
     fig, axs = plt.subplots(1, len(d) + 1, figsize=(2.0 * (len(d) + 1), 2.1))
@@ -197,6 +254,7 @@ if __name__ == "__main__":
     if E1: fig_snaps("eps01", max(E1), "dlc_snap_eps01.png")
     if E3: fig_snaps("eps001_b05", max(E3), "dlc_snap_eps001.png")
     fig_linjac(E3)
+    fig_eps001_grids()
     GA3 = load("ga_A3000"); GE1 = load("ga_eps01"); GE3 = load("ga_eps001")
     if GA3:
         fig_ga("A3000", A3, GA3, r"$\alpha=3000$ ($\varepsilon=0.0183$)", "dlc_ga_A3000.png")
