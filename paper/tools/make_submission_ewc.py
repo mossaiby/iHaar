@@ -1,4 +1,4 @@
-"""Create paper/submission_ewc/: self-contained Engineering with Computers submission (flat files, tables inlined,
+"""Create paper/submission_main/ from paper/main.tex and paper/main_supplement.tex: self-contained Engineering with Computers submission (flat files, tables inlined,
 figures copied, cover letter) and latex_source.zip with the LaTeX sources, figures and the Springer Nature
 template files for upload. The article uses the Springer Nature LaTeX template (sn-jnl.cls, December 2024
 version 3.1, single column, sn-mathphys-num), which is not part of TeX Live/MiKTeX; the class and the .bst
@@ -6,7 +6,7 @@ file are kept in tools/sn/ and copied next to the sources. The Supplementary Mat
 Online Resource 1 (ESM_1.pdf, compiled from ESM_1.tex). A compiled cover_letter.pdf is kept."""
 import datetime, os, re, shutil, subprocess, zipfile
 os.chdir(os.path.join(os.path.dirname(__file__), ".."))
-out = "submission_ewc"
+out = "submission_main"
 os.makedirs(out, exist_ok=True)   # emptied file by file: the folder itself may be locked on Windows
 for f in os.listdir(out):
     if f != "cover_letter.pdf":
@@ -18,7 +18,7 @@ for f in CLASS:
 
 
 def flatten(src, dst):
-    s = open(src).read()
+    s = open(src, encoding="utf-8").read()
     s = re.sub(r"\\input\{tables/([A-Za-z_0-9]+)\.tex\}", lambda m: open(f"tables/{m.group(1)}.tex").read().strip(), s)
     if "sn-jnl" in s:   # sn-jnl sets tables in threeparttable, which puts the caption just before the first
         # tabular: panel subheadings "(a) ..." become a spanning first row of their tabular
@@ -51,8 +51,8 @@ def flatten(src, dst):
     return sorted({os.path.basename(f) for f in figs})
 
 
-main_figs = flatten("manuscript_ewc.tex", "manuscript.tex")
-esm_figs = flatten("supplementary_ewc.tex", "ESM_1.tex")
+main_figs = flatten("main.tex", "manuscript.tex")
+esm_figs = flatten("main_supplement.tex", "ESM_1.tex")
 shutil.copy("tools/ewc_cover_letter.md", os.path.join(out, "cover_letter.md"))
 
 

@@ -193,11 +193,11 @@ w("t_q2", stack(part("(a) HWCM: GMRES with the FDM preconditioner", top),
                 part("(b) $Q_2$ finite elements on the same grids, same cycles (rows) as in (a): CG with the FDM preconditioner, and sparse direct solve", bot)))
 if have("E12"):
     E12 = R("E12")
-    w("t_fdmstab", tab("cr r c ccc", "& & & & \\multicolumn{2}{c}{backward error} & solution\\\\\nratio & $N$ & $h_{\\max}/h_{\\min}$ & $\\kappa(V)$ & FDM & B--S & difference",
+    w("t_fdmstab", tab("cr r c ccc", "& & & & \\multicolumn{2}{c}{backward error} & solution\\\\\nratio & $N$ & $h_{\\max}/h_{\\min}$ & $\\kappa(\\mathbf{V})$ & FDM & B--S & difference",
                        [f"{r['rmax']:g} & {r['N']} & {sci(r['hratio'],1)} & {r['condV']:.1f} & {sci(r['backward_fdm'],1)} & {sci(r['backward_bs'],1)} & {sci(r['rel_diff'],1)}" for r in E12["fdm_vs_bs"]]))
 if have("E11"):
     E11 = R("E11")
-    w("t_spectrum", tab("cc r r cc", "ends & ratio bound & $N$ & grids & max $|\\mathrm{Im}\\,\\lambda|/|\\lambda|$ & max $\\kappa(V)$",
+    w("t_spectrum", tab("cc r r cc", "ends & ratio bound & $N$ & grids & max $|\\mathrm{Im}\\,\\lambda|/|\\lambda|$ & max $\\kappa(\\mathbf{V})$",
                         [f"{'values' if r['bc']=='D' else 'zero slope'} & {r['rmax']:g} & {r['N']} & {r['samples']} & {r['max_rel_imag']:.1e} & {r['max_condV']:.1f}" for r in E11]))
 print("all tables written")
 
@@ -209,7 +209,7 @@ if have("E17"):
            "random_unbounded": "random, unbounded", "cluster": "cluster of $10^{-4}$ cells"}
     A_ = [r for r in E17["adversarial"] if r["N"] == 256]
     bc_ = lambda r: "values" if r["bc"] == "D" else "slope"
-    top = tab("p{0.30\\textwidth}c c c c", "grid family ($N=256$) & ends & $h_{\\max}/h_{\\min}$ & $\\kappa(V)$ & $\\kappa_{\\mathrm{Syl}}$",
+    top = tab("p{0.30\\textwidth}c c c c", "grid family ($N=256$) & ends & $h_{\\max}/h_{\\min}$ & $\\kappa(\\mathbf{V})$ & $\\kappa_{\\mathrm{Syl}}$",
               [f"{lab[r['family']]} & {bc_(r)} & {sci(r['hratio'],0)} & {r['condV']:.0f} & {sci(r.get('cond_est', float('nan')),0)}" for r in A_])
     bot = tab("p{0.30\\textwidth}c ccc", "grid family ($N=256$) & ends & FDM & B--S & difference",
               [f"{lab[r['family']]} & {bc_(r)} & {sci(r['eta_fdm'],0)} & {sci(r['eta_bs'],0)} & {sci(r['rel_diff'],0)}" for r in A_])

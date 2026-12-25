@@ -1,0 +1,781 @@
+\documentclass[pdflatex,sn-mathphys-num]{sn-jnl}
+\usepackage[lcgreekalpha]{stix2}
+\usepackage[scaled=0.95,varqu]{zi4}
+\usepackage{amsmath,mathtools}
+\usepackage[title]{appendix}
+\usepackage{booktabs,multirow,array,graphicx,xcolor,lineno}
+\usepackage{algorithm,algpseudocode}
+\usepackage[section]{placeins}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.6}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{totalnumber}{4}
+\algnewcommand\algorithmicforeach{\textbf{for each}}
+\algdef{S}[FOR]{ForEach}[1]{\algorithmicforeach\ #1\ \algorithmicdo}
+\usepackage{etoolbox}
+\usepackage[all]{hypcap}   % links to figures and tables land at their top, not at the caption
+\hypcapredef{algorithm}
+\AtBeginEnvironment{algorithm}{\renewcommand{\hypcapspace}{2\baselineskip}}
+\hypersetup{colorlinks=true,citecolor=blue,linkcolor=blue,urlcolor=blue}
+\pdfminorversion=7
+
+\newcommand{\unit}[1]{\,\mathrm{#1}}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\repo}{\url{https://github.com/mossaiby/iHaar}}
+\setlength{\emergencystretch}{2.5em}
+\raggedbottom
+
+\begin{document}
+
+\title[Fast Haar wavelet collocation for phase-field equations]{A fast Haar wavelet collocation method for Allen--Cahn and Cahn--Hilliard equations on uniform and graded grids}
+
+\author*[1]{\fnm{Farshid} \sur{Mossaiby}}\email{mossaiby@eng.ui.ac.ir}
+\author[1]{\fnm{Saeed} \sur{Bahramifar}}
+
+\affil*[1]{\orgdiv{Department of Civil Engineering}, \orgname{University of Isfahan}, \orgaddress{\city{Isfahan}, \postcode{81744-73441}, \country{Iran}}}
+
+\abstract{Phase-field computations need grids that resolve thin interfaces, and time schemes that treat stiff operators implicitly. The Haar wavelet collocation method is simple to derive and to program, but in two dimensions it is usually solved as one large dense system, which rules out such computations. We write the method in nodal values, where it becomes midpoint quadratic-spline collocation, and prove that its second-derivative operator has real, distinct and nonpositive eigenvalues on every grid. Every implicit operator with constant coefficients in a phase-field step can therefore be inverted by fast diagonalization on graded grids, and by cosine transforms on uniform ones. On this basis we build one time scheme for the Allen--Cahn equation, the Cahn--Hilliard equation, and the Cahn--Hilliard equation with degenerate mobility and logarithmic free energy. The scheme is linearly implicit, second-order accurate and adaptive in time. It uses the exact Jacobian, and conserves the discrete mass exactly on uniform grids. We verify it against exact profiles, the sharp-interface law and published results. For drops forming in a mixture, the free energy follows one curve in scaled time for all interface widths, down to an interface of one thousandth of the domain size. The computations also show what the grid must resolve. On coarse grids, drops turn into squares, and on very coarse grids the pattern freezes. The decay of the energy reveals neither error. The code that reproduces every result is openly available.}
+
+\keywords{Haar wavelet collocation, quadratic spline collocation, fast diagonalization, phase-field models, Cahn--Hilliard equation, degenerate mobility}
+
+\maketitle
+
+\clearpage
+\bmhead{Article Highlights}
+\begin{itemize}
+\item Haar wavelet collocation gets a fast solver that works on any uniform or graded grid.
+\item One adaptive time scheme serves three phase-field models and scales to very thin interfaces.
+\item Drops on coarse grids turn into squares, an error that the free energy does not reveal.
+\end{itemize}
+
+\linenumbers
+\modulolinenumbers[5]
+
+
+\section{Introduction}\label{sec:Introduction}
+
+Phase-field models describe moving interfaces without tracking them. A smooth order parameter takes a constant value in each phase and changes rapidly across a diffuse interface, whose width is set by a small length $\varepsilon$. The Allen--Cahn equation~\cite{allen1979microscopic} describes interfaces that move by their curvature, and the Cahn--Hilliard equation~\cite{cahn1958free} describes the separation of a mixture under conservation of mass. Related models are used for fracture~\cite{miehe2010phase,ambati2015review}.
+
+These equations are demanding in two ways. The grid has to resolve the interface everywhere it may pass, so the number of unknowns grows quickly as $\varepsilon$ decreases. In time, the equations are stiff, with a fourth-order operator in the Cahn--Hilliard case, while the solution evolves on time scales that differ by many orders of magnitude. Implicit adaptive time stepping is therefore needed, and every step requires the solution of large systems~\cite{gomez2008isogeometric}. Energy-stable splittings~\cite{eyre1998unconditionally}, scalar auxiliary variables~\cite{shen2018scalar} and semi-implicit spectral methods~\cite{chen1998applications} reduce these systems to operators with constant coefficients. Such operators can be inverted cheaply, provided that the spatial discretization has a fast solver.
+
+The Haar wavelet collocation method (HWCM)~\cite{chen1997haar,lepik2005numerical,lepik2011solving,lepik2014book} has no such solver in general. The method is popular because it is simple. The highest derivative of the unknown is expanded in Haar functions, the lower derivatives follow by exact integration, and the equation is enforced at the cell midpoints. It has been used for beams, plates, shells and functionally graded structures~\cite{majak2015accuracy,majak2015convergence,majak2018higher}. Higher-order variants~\cite{majak2018higher,ratas2021solving} and non-uniform Haar functions~\cite{dubeau2004nonuniform,lepik2008nonuniform,oruc2019nonuniform} are available. In two dimensions, however, all equations are usually assembled into one dense matrix of size $N^2\times N^2$, where $N$ is the number of cells per direction. This becomes impractical beyond about $64\times64$ cells, far below what a thin interface needs.
+
+In terms of nodal values, HWCM is midpoint quadratic-spline collocation (QSC)~\cite{houstis1988quadratic,christara1994quadratic,christara2006optimal}. It uses the same functions as quadratic isogeometric collocation~\cite{auricchio2010isogeometric,schillinger2013isogeometric}. On tensor grids, separable problems can be solved by fast diagonalization~\cite{lynch1964direct}, which needs only a few products of small dense matrices. The method requires each one-dimensional operator to be diagonalizable with real eigenvalues. For symmetric finite element and isogeometric Galerkin operators, this holds automatically~\cite{sangalli2016isogeometric}.
+
+Collocation operators are generally not symmetric, so the property has to be proved for each of them. For Hermite-cubic orthogonal spline collocation (OSC) it is known~\cite{dyksen1987tensor,sun1999spectral}, and it underlies the matrix decomposition algorithms of Bialecki and Fairweather~\cite{bialecki1995matrix,bialecki2011matrix}. For QSC, fast solvers exist on uniform grids~\cite{christara2002fast}. To the best of our knowledge, the property has not been established for midpoint QSC, or nodal HWCM, on arbitrary graded grids. Table~\ref{table:Closest} compares the method of this paper with the closest existing approaches.
+%
+\begin{table}
+\centering
+\footnotesize
+\caption{Comparison with the closest spline-collocation approaches. ``Spectrum'' refers to the one-dimensional collocation operator used by fast diagonalization or matrix decomposition.}\label{table:Closest}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.14\textwidth}>{\raggedright\arraybackslash}p{0.175\textwidth}>{\raggedright\arraybackslash}p{0.13\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.17\textwidth}}
+\toprule
+method & trial space and collocation points & grids & spectrum & fast solver\\
+\midrule
+classical HWCM~\cite{lepik2011solving,oruc2019nonuniform} & integrated Haar ($C^1$ quadratics); midpoints & uniform or \emph{a priori} graded & not analyzed & none (dense $N^2\times N^2$ solve)\\\addlinespace
+Hermite-cubic OSC~\cite{dyksen1987tensor,sun1999spectral,bialecki1995matrix} & $C^1$ cubics; two Gauss points per cell & partitions as in the cited works & real, distinct eigenvalues established & matrix decomposition, FFT on uniform grids\\\addlinespace
+QSC~\cite{houstis1988quadratic,christara2002fast,christara2006optimal} & $C^1$ quadratics; midpoints (optimal variants perturbed) & uniform; non-uniform analyzed for convergence & symmetric with trigonometric eigenvectors on uniform grids & FFT and matrix decomposition on uniform grids\\\addlinespace
+quadratic IGA collocation~\cite{auricchio2010isogeometric,schillinger2013isogeometric,delorenzis2015isogeometric} & B-splines; Greville or superconvergent points & arbitrary knots; local refinement & not established for collocation; Galerkin pencils symmetric~\cite{sangalli2016isogeometric} & direct or Krylov; fast diagonalization for the Galerkin form\\\addlinespace
+this work & $C^1$ quadratics; midpoints & arbitrary graded tensor grids & real, distinct, nonpositive on every grid, \eqref{eq:Spectrum} & fast diagonalization on any tensor grid, with a safeguard; cosine or sine transforms on uniform grids\\
+\bottomrule
+\end{tabular}
+\end{table}
+%
+
+This paper makes three contributions. First, we prove that the HWCM second-derivative operator has real, distinct and nonpositive eigenvalues on every grid. The constant-coefficient operators of implicit phase-field steps are then positive, and they can be inverted by fast diagonalization or fast transforms. Second, we build on this one time scheme for three models: Allen--Cahn, Cahn--Hilliard, and Cahn--Hilliard with degenerate mobility and logarithmic free energy. The scheme is linearly implicit, adaptive, and second-order accurate in time. Third, we use it for interfaces down to $\varepsilon=0.001$ on a unit square with $4096^2$ nodes, and determine how many nodes an interface needs. The answer matters in practice, because the usual check, the decay of the free energy, does not detect an insufficient grid.
+
+The rest of the paper is organized as follows. Section~\ref{sec:Models} states the three models and the scaled time used to compare them. Section~\ref{sec:Method} derives the nodal form of HWCM, its spectral property and the fast solvers. Section~\ref{sec:TimeStepping} describes the time scheme. Section~\ref{sec:Examples} presents seven numerical examples, which proceed from verification to thin interfaces. Section~\ref{sec:Discussion} gives recommendations and limitations. Formal statements and proofs are in Part~A of Online Resource~1, and the code is available at \repo.
+
+
+\section{Phase-field models}\label{sec:Models}
+
+All models are posed on the unit square $\mathscr{D}$, and all quantities are dimensionless. The order parameter $u$ minimizes the free energy:
+%
+\begin{equation}\label{eq:FreeEnergy}
+\mathcal{E}(u)=\int_{\mathscr{D}}\left(F(u)+\frac{\varepsilon^2}{2}\left\|\nabla u\right\|^2\right)\mathrm{d}\mathbf{x},
+\end{equation}
+%
+where $F$ is the free energy density of a homogeneous mixture and has two minima, one for each phase. The second term penalizes gradients and gives the interface a width proportional to $\varepsilon$. The derivative of the energy is the chemical potential:
+%
+\begin{equation}\label{eq:Potential}
+\mu=F'(u)-\varepsilon^2\Delta u.
+\end{equation}
+%
+
+The three models differ in how they decrease the energy and in the choice of $F$. In the Allen--Cahn (AC) equation, $u$ relaxes locally. In the Cahn--Hilliard (CH) equation, mass is transported by a flux proportional to the gradient of $\mu$, with the mobility $M(u)\ge0$:
+%
+\begin{equation}\label{eq:Evolution}
+\frac{\partial u}{\partial t}=
+\begin{cases}
+-\mu & \text{for AC},\\
+\nabla\cdot\left(M(u)\nabla\mu\right) & \text{for CH}.
+\end{cases}
+\end{equation}
+%
+All boundaries have zero flux, that is, $\partial u/\partial n=0$ and, for CH, $\partial\mu/\partial n=0$, where $n$ is the outward normal direction. The CH equation then conserves the mass, the integral of $u$ over $\mathscr{D}$. Table~\ref{table:Models} lists the functions $F$ and $M$.
+%
+\begin{table}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{The three phase-field models. In the last model, $\theta=3/2$.}\label{table:Models}
+\begin{tabular}{lllc}
+\toprule
+model & free energy density $F(u)$ & mobility $M(u)$ & examples\\
+\midrule
+Allen--Cahn (AC) & $\frac{1}{4}\left(u^2-1\right)^2$ & -- & 2, 3, 4\\\addlinespace
+Cahn--Hilliard (CH) & $\frac{1}{4}\left(u^2-1\right)^2$ & $1$ & 2, 7\\\addlinespace
+degenerate Cahn--Hilliard & $u\ln u+(1-u)\ln(1-u)+2\theta u(1-u)$ & $u(1-u)$ & 2, 5, 6\\
+\bottomrule
+\end{tabular}
+\end{table}
+%
+
+In the first two models, $u$ ranges between $-1$ and $1$, and the phases are close to these values. In the third, $u$ is the concentration of one component and lies between $0$ and $1$. Its free energy has the logarithmic terms of mixing entropy~\cite{cahn1958free,copetti1992numerical}, and its mobility vanishes in the pure phases~\cite{elliott1996cahn,barrett1999finite}. Transport is then restricted mainly to the interfaces. The coefficient $\theta$ measures the strength of the attraction between like components. For $\theta=3/2$, the value used by G\'omez et al.~\cite{gomez2008isogeometric}, the two phases have the concentrations $0.071$ and $0.929$.
+
+\subsection{Degenerate mobility without logarithms}\label{subsec:LogFree}
+
+The logarithms of the third model are singular at $u=0$ and $u=1$, and a numerical solution that leaves this range even slightly breaks the computation. The singularity is not present in the equation itself, because the mobility cancels it~\cite{elliott1996cahn}:
+%
+\begin{equation}\label{eq:Cancel}
+M(u)F''(u)=1-4\theta u(1-u).
+\end{equation}
+%
+With the polynomial $G(u)=u^2/2-u^3/3$, whose derivative is $M(u)$, the degenerate model takes the equivalent form:
+%
+\begin{equation}\label{eq:LogFree}
+\frac{\partial u}{\partial t}=\Delta u-4\theta\,\Delta G(u)-\varepsilon^2\,\nabla\cdot\left(M(u)\nabla\Delta u\right).
+\end{equation}
+%
+All terms are now polynomials in $u$ and its derivatives. The logarithm appears only when the free energy is evaluated. The last term contains a variable coefficient, but it can be written with Laplacians only:
+%
+\begin{equation}\label{eq:DivIdentity}
+\nabla\cdot\left(M\nabla w\right)=\frac{1}{2}\left(\Delta(Mw)+M\Delta w-w\Delta M\right),\qquad w=\Delta u.
+\end{equation}
+%
+The Laplacian is therefore the only spatial operator that has to be discretized for all three models.
+
+\subsection{Interface resolution and scaled time}\label{subsec:Scales}
+
+Two dimensionless numbers organize the results of this paper. The first is $\varepsilon/h$, where $h$ is the cell width of a uniform grid. It is the number of nodes per length $\varepsilon$ and measures how well the interface is resolved. Across an equilibrium interface of the first two models, the solution has the profile:
+%
+\begin{equation}\label{eq:Profile}
+u(\mathbf{x})\approx\tanh\left(\frac{d(\mathbf{x})}{\sqrt{2}\,\varepsilon}\right),
+\end{equation}
+%
+where $d$ is the signed distance to the interface. Most of the transition takes place over a distance of about $4\varepsilon$.
+
+The second is the scaled time for the Cahn--Hilliard models:
+%
+\begin{equation}\label{eq:ScaledTime}
+\tau=\frac{t}{\varepsilon^2}.
+\end{equation}
+%
+Measure lengths in units of $\varepsilon$ and time in units of $\varepsilon^2$. The parameter $\varepsilon$ then disappears from the CH equation, and only the scaled size of the domain, $1/\varepsilon$, remains. Computations with different $\varepsilon$ that start from the same kind of random mixture should therefore show the same statistics at equal $\tau$. We use this in Example~6 as a check where no reference solution exists. G\'omez et al.~\cite{gomez2008isogeometric} use a time equal to $\varepsilon^2t$; we convert their results to $\tau$.
+
+
+\section{Haar wavelet collocation in nodal form}\label{sec:Method}
+
+This section derives the one-dimensional operators, states their spectral property and builds the fast solvers from them. Figure~\ref{fig:Pipeline} summarizes the steps.
+%
+\begin{figure}
+\centering
+\includegraphics{Figures/Method-Pipeline}
+\caption{From the grid to the solution. The one-dimensional operators are assembled from two tridiagonal matrices; their real eigendecomposition, which exists on any grid, turns the multidimensional problem into dense matrix products}\label{fig:Pipeline}
+\end{figure}
+%
+
+\subsection{From Haar wavelets to nodal values}\label{subsec:Nodal}
+
+Let $a=t_0<t_1<\dots<t_N=b$ be a grid of $N$ cells, with widths $h_k=t_k-t_{k-1}$ and midpoints $m_k$. HWCM expands $u''$ in Haar functions and integrates twice. On a given grid, the Haar functions span exactly the functions that are constant on each cell. The Haar coefficients therefore carry the same information as the cell values $c_k$ of $u''$. Integrating twice gives piecewise quadratics with continuous slopes, that is, quadratic splines $s$. As unknowns we use the nodal values $U_k=s(m_k)$ at the cell midpoints, which are the HWCM collocation points.
+
+The nodal values and the cell values of $u''$ are linked by an exact three-term relation, derived in Appendix~\ref{app:Identity}:
+%
+\begin{equation}\label{eq:Identity}
+\mathbf{L}\mathbf{U}+\mathbf{g}=\mathbf{A}\mathbf{c},
+\end{equation}
+%
+where $\mathbf{U}=\langle U_1,\dots,U_N\rangle$ and $\mathbf{c}=\langle c_1,\dots,c_N\rangle$, $\mathbf{L}$ is a tridiagonal difference matrix, $\mathbf{A}$ is a tridiagonal averaging matrix, and $\mathbf{g}$ contains the prescribed end values. For zero slopes, which is the case in all phase-field examples, $\mathbf{g}$ vanishes. The matrix $\mathbf{A}$ is always invertible, so the second derivative at the nodes is:
+%
+\begin{equation}\label{eq:D2}
+\mathbf{c}=\mathbf{D}_2\mathbf{U}+\mathbf{e},\qquad\mathbf{D}_2\coloneqq\mathbf{A}^{-1}\mathbf{L},\qquad\mathbf{e}\coloneqq\mathbf{A}^{-1}\mathbf{g}.
+\end{equation}
+%
+Instead of the dense integration matrices of classical HWCM, only two tridiagonal matrices are assembled.
+
+\subsection{Spectrum on every grid}\label{subsec:Spectrum}
+
+The central theoretical result of this paper concerns the eigenvalues of $\mathbf{D}_2$. On every strictly increasing grid, and whether a value or a zero slope is prescribed at each end, $\mathbf{D}_2$ has a real eigendecomposition with distinct, nonpositive eigenvalues:
+%
+\begin{equation}\label{eq:Spectrum}
+\mathbf{D}_2=\mathbf{V}\mathbf{\Lambda}\mathbf{V}^{-1},\qquad\mathbf{\Lambda}=\operatorname{diag}\left(\lambda_1,\dots,\lambda_N\right),\qquad0\ge\lambda_1>\lambda_2>\dots>\lambda_N,
+\end{equation}
+%
+where $\mathbf{V}$ is a real matrix of eigenvectors. The value $\lambda_1=0$ occurs only when the slope vanishes at both ends; its eigenvector is then the constant vector. No bound on the size ratio of neighboring cells is needed.
+
+On uniform grids $\mathbf{D}_2$ is symmetric, and \eqref{eq:Spectrum} is easy to show. On graded grids $\mathbf{D}_2$ is neither symmetric nor symmetrized by quadrature weights. The proof (Result~2 in Part~A of Online Resource~1) therefore uses the theory of oscillation matrices, which Gantmacher and Krein developed for vibrating mechanical systems~\cite{gantmacher2002oscillation,fallat2011totally}. Figure~\ref{fig:Spectrum} illustrates \eqref{eq:Spectrum} on a grid whose cell sizes span three orders of magnitude in random order.
+%
+\begin{figure}
+\centering
+\begin{minipage}[t]{0.485\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Spectrum-Grid}\\
+(a)
+\end{minipage}\hfill
+\begin{minipage}[t]{0.485\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Spectrum-Eigenvalues}\\
+(b)
+\end{minipage}
+\caption{Eigenvalues of $\mathbf{D}_2$ on a strongly non-uniform grid with $N=48$ cells. (a) Cell sizes. (b) Eigenvalues for both types of end condition; all computed eigenvalues are real, distinct and nonpositive}\label{fig:Spectrum}
+\end{figure}
+%
+
+\subsection{Uniform grids: cosine transforms, fourth order and mass conservation}\label{subsec:Uniform}
+
+On a uniform grid, $\mathbf{D}_2$ is diagonalized by the discrete cosine transform when the slopes vanish, and by the discrete sine transform when values are prescribed. The eigenvectors need not be stored. The corrected operator:
+%
+\begin{equation}\label{eq:D24}
+\mathbf{D}_2^{(4)}=\mathbf{D}_2+\frac{h^2}{24}\mathbf{D}_2^2
+\end{equation}
+%
+has the same eigenvectors, remains symmetric with nonpositive eigenvalues, and is fourth-order accurate for zero-flux and periodic problems. With general prescribed values, the order remains two. The correction costs nothing, because in the transform domain it only changes the eigenvalues. We use $\mathbf{D}_2^{(4)}$ on uniform grids unless stated otherwise.
+
+With zero slopes at both ends, the weighted sum of the second derivatives vanishes on any grid, as it does for the exact solution:
+%
+\begin{equation}\label{eq:Mass}
+\mathbf{h}^{\mathsf{T}}\mathbf{D}_2=\mathbf{0}^{\mathsf{T}},\qquad\mathbf{h}=\langle h_1,\dots,h_N\rangle.
+\end{equation}
+%
+This is the discrete form of zero total flux, and the conservation of mass in Section~\ref{sec:TimeStepping} rests on it. Results~3 and~4 of Online Resource~1 state these properties formally and prove them.
+
+\subsection{Fast solvers in two and three dimensions}\label{subsec:Tensor}
+
+On a rectangle, the nodal values form a matrix $\mathbf{U}=[U_{ij}]$, and the one-dimensional operators act along the grid lines. The discrete Laplacian with zero-flux boundaries is:
+%
+\begin{equation}\label{eq:Laplacian}
+\Delta_h\mathbf{U}=\mathbf{D}_2^x\mathbf{U}+\mathbf{U}\left(\mathbf{D}_2^y\right)^{\mathsf{T}},
+\end{equation}
+%
+where $\mathbf{D}_2^x$ and $\mathbf{D}_2^y$ are the operators of the two directions. Let $\lambda^x_i$ and $\lambda^y_j$ be their eigenvalues and $\mathbf{V}_x$ and $\mathbf{V}_y$ their eigenvector matrices from \eqref{eq:Spectrum}. In the basis of these eigenvectors, $-\Delta_h$ is diagonal with the entries:
+%
+\begin{equation}\label{eq:Symbol}
+m_{ij}=-\lambda^x_i-\lambda^y_j\ge0.
+\end{equation}
+%
+A linear equation $p(-\Delta_h)\mathbf{U}=\mathbf{F}$ with a polynomial $p$ is then solved by:
+%
+\begin{equation}\label{eq:FDM}
+\mathbf{U}=\mathbf{V}_x\left[\left(\mathbf{V}_x^{-1}\mathbf{F}\,\mathbf{V}_y^{-\mathsf{T}}\right)\oslash p(\mathbf{m})\right]\mathbf{V}_y^{\mathsf{T}},
+\end{equation}
+%
+where $\oslash$ denotes entrywise division and $p$ acts on each entry of $\mathbf{m}=[m_{ij}]$. If $p$ is positive for nonnegative arguments, no division by zero can occur, whatever the grid. The operators of implicit phase-field steps have this form, with $p$ of degree one for AC and two for CH.
+
+After a one-time eigendecomposition, a solve takes four dense matrix products, that is, $O(N^3)$ operations in two dimensions. On uniform grids, fast cosine or sine transforms~\cite{makhoul1980fast} reduce this to $O(N^2\log N)$. Three-dimensional problems are treated in the same way. All operations are matrix products, transforms or entrywise operations, and the same code runs on CPUs and GPUs.
+
+
+\section{Time stepping}\label{sec:TimeStepping}
+
+All three models are advanced by the same scheme. The spatial discretization replaces $\Delta$ by $\Delta_h$ in \eqref{eq:Evolution}, \eqref{eq:LogFree} and \eqref{eq:DivIdentity} and evaluates products of functions at the nodes. The result is a system of ordinary differential equations:
+%
+\begin{equation}\label{eq:Semidiscrete}
+\frac{\mathrm{d}\mathbf{U}}{\mathrm{d}t}=\mathcal{N}(\mathbf{U}),
+\end{equation}
+%
+where $\mathcal{N}$ is the discrete right-hand side of the model. Its Jacobian at a state $\mathbf{U}$ is denoted by $\mathbf{J}(\mathbf{U})$. It is never assembled; its product with a vector needs only transforms and entrywise operations.
+
+\subsection{Linearly implicit BDF2 scheme}\label{subsec:Scheme}
+
+Let $\mathbf{U}^n$ be the solution at time $t_n$, $\Delta t$ the next time step, and $\omega$ its ratio to the previous one. We use second-order backward differences (BDF2) with variable steps~\cite{becker1998second}, and linearize the right-hand side about the state extrapolated from the last two solutions:
+%
+\begin{equation}\label{eq:Extrapolation}
+\bar{\mathbf{U}}=(1+\omega)\mathbf{U}^n-\omega\mathbf{U}^{n-1}.
+\end{equation}
+%
+Each step then solves one linear system:
+%
+\begin{equation}\label{eq:Scheme}
+\left(a_0\mathbf{I}-\Delta t\,\mathbf{J}(\bar{\mathbf{U}})\right)\left(\mathbf{U}^{n+1}-\bar{\mathbf{U}}\right)=a_1\mathbf{U}^n-a_2\mathbf{U}^{n-1}-a_0\bar{\mathbf{U}}+\Delta t\,\mathcal{N}(\bar{\mathbf{U}}),
+\end{equation}
+%
+where $\mathbf{I}$ is the identity, and the coefficients of BDF2 are:
+%
+\begin{equation}\label{eq:Coefficients}
+a_0=\frac{1+2\omega}{1+\omega},\qquad a_1=1+\omega,\qquad a_2=\frac{\omega^2}{1+\omega}.
+\end{equation}
+%
+The first step uses the backward Euler method, $a_0=a_1=1$ and $a_2=0$, with $\bar{\mathbf{U}}=\mathbf{U}^0$.
+
+Equation~\eqref{eq:Scheme} is one Newton step for the fully implicit BDF2 scheme, started from $\bar{\mathbf{U}}$. The extrapolation error is of second order in the time step, so the error of the linearization is of fourth order. Further Newton steps would therefore not raise the order of the scheme. The exact Jacobian matters, above all for the degenerate model. In the form \eqref{eq:LogFree}, two large fluxes nearly cancel across each interface, and only one of them contains the mobility. A scheme that treats the mobility explicitly disturbs this balance, and its time step is then limited by stability (Section~\ref{subsec:Drops}).
+
+\subsection{Preconditioned Krylov solver}\label{subsec:Preconditioner}
+
+We solve \eqref{eq:Scheme} by the generalized minimal residual method (GMRES)~\cite{saad1986gmres}. The preconditioner is the operator on the left-hand side with its variable coefficients replaced by constants. It has the form $p(-\Delta_h)$ with:
+%
+\begin{equation}\label{eq:Preconditioner}
+p(m)=a_0+\Delta t
+\begin{cases}
+\varepsilon^2m+\beta & \text{for AC},\\
+m\left(\varepsilon^2m+\beta\right) & \text{for CH},\\
+m\left(\varepsilon^2M_{\max}\,m+1\right) & \text{for degenerate CH},
+\end{cases}
+\end{equation}
+%
+where $\beta\ge0$ is the mean of $F''(\bar{\mathbf{U}})$ over the grid, or zero if this mean is negative, and $M_{\max}$ is the largest nodal value of the mobility. By \eqref{eq:Spectrum}, $p$ is positive on every grid, and \eqref{eq:FDM} applies it at the cost of one solve. Here the spectral property is essential: without it, the preconditioner could be undefined or singular on a graded grid.
+
+Two further details reduce the cost. GMRES starts from a quadratic extrapolation $\mathbf{U}^{\mathrm{p}}$ of the last three solutions. The Krylov vectors are kept in single precision, while the solution and the residual stay in double precision. This is sufficient because the system only determines the small correction to $\bar{\mathbf{U}}$.
+
+\subsection{Step-size control}\label{subsec:Control}
+
+The extrapolation $\mathbf{U}^{\mathrm{p}}$ also gives an estimate of the local error of BDF2 at no extra cost, by Milne's device:
+%
+\begin{equation}\label{eq:Error}
+e=\frac{2}{11}\,\frac{\left\|\mathbf{U}^{n+1}-\mathbf{U}^{\mathrm{p}}\right\|}{\left\|\mathbf{U}^{n+1}\right\|}.
+\end{equation}
+%
+A step is accepted if $e$ does not exceed a tolerance $\mathrm{tol}$. The next step size follows from the third-order local error:
+%
+\begin{equation}\label{eq:StepSize}
+\Delta t\leftarrow0.9\left(\frac{\mathrm{tol}}{e}\right)^{\frac{1}{3}}\Delta t,
+\end{equation}
+%
+and may at most double, which stays below the stability limit $1+\sqrt{2}$ for the step ratio of BDF2~\cite{becker1998second}. After a rejection the step is at least halved. If GMRES does not converge within 400 iterations, the step is repeated with one tenth of its size. Algorithm~\ref{alg:Step} lists one time step.
+%
+\begin{algorithm}
+\caption{One time step (\texttt{ihaar/bdf2.py} and \texttt{ihaar/degenerate.py}).}\label{alg:Step}
+\begin{algorithmic}[1]
+\Require the last three solutions, a step size $\Delta t$ and the tolerance $\mathrm{tol}$
+\Repeat
+\State compute the step ratio $\omega$, the coefficients \eqref{eq:Coefficients} and the extrapolated state \eqref{eq:Extrapolation}
+\State evaluate $\mathcal{N}(\bar{\mathbf{U}})$ and the coefficients of $\mathbf{J}(\bar{\mathbf{U}})$ at the nodes
+\State form the preconditioner \eqref{eq:Preconditioner}
+\State solve \eqref{eq:Scheme} by GMRES, starting from $\mathbf{U}^{\mathrm{p}}$
+\If{GMRES has converged}
+\State compute the error estimate $e$ from \eqref{eq:Error} and the new step size from \eqref{eq:StepSize}
+\Else
+\State set $\Delta t\leftarrow\Delta t/10$
+\EndIf
+\Until{GMRES has converged and $e\le\mathrm{tol}$}
+\end{algorithmic}
+\end{algorithm}
+%
+
+\subsection{Conserved mass}\label{subsec:Mass}
+
+For both CH models, the scheme conserves the discrete mass, that is, the sum of the nodal values weighted by the cell areas. By \eqref{eq:Mass}, neither $\mathcal{N}(\bar{\mathbf{U}})$ nor a product with $\mathbf{J}(\bar{\mathbf{U}})$ changes this sum. The coefficients satisfy $a_1-a_2-a_0=0$, so the right-hand side of \eqref{eq:Scheme} has zero mass, and so has the correction (Result~5 of Online Resource~1). The same holds for every GMRES iterate, so the mass does not depend on the tolerance of the linear solver. For CH with constant mobility, this is true on any tensor grid. For the degenerate model, \eqref{eq:DivIdentity} needs a symmetric $\Delta_h$, and conservation is exact on uniform grids only.
+
+We do not prove that the free energy decreases or that $u$ stays within its physical range. Both are monitored in the examples.
+
+
+\section{Numerical examples}\label{sec:Examples}
+
+The seven examples build on each other. Example~1 verifies the solver for one linear system, and Example~2 the order of accuracy for all three models. Examples~3 and~4 test interfaces at rest and in motion against exact results. Example~5 turns to drops that form in a mixture, compares them with published results, and asks which grid is sufficient. Example~6 applies the answer to a very thin interface. Example~7 revisits a published example in which a pattern stops evolving. Figure~\ref{fig:PhaseFieldSetups} shows the initial states of Examples~3 to~7.
+%
+\begin{figure}
+\centering
+\includegraphics{Figures/PhaseField-Setups}
+\caption{Initial states of the phase-field examples on the unit square. (a) Planar interface, Example~3. (b) Circle of radius $R_0=0.3$, Example~4. (c) Random mixture, Examples~5 and~6. (d) Uniform mixture with a small seed, Example~7}\label{fig:PhaseFieldSetups}
+\end{figure}
+%
+
+All phase-field examples use the scheme of Section~\ref{sec:TimeStepping}. Tables~S12 and~S13 list the tolerances and the hardware. Unless stated otherwise, computations ran on a laptop. Its processor was shared with other jobs during the phase-field runs, so wall times are indicative. Every number is produced by the scripts of the repository.
+
+\subsection{Example~1: accuracy and cost of the fast solver}\label{subsec:Verification}
+
+To verify the spatial order and measure the cost of one solve, we use two manufactured linear problems on the unit square (Fig.~\ref{fig:VerificationSetup}). The first is $-\Delta u=f$ with $u=e^x\sin\pi y+x^2y$ and prescribed values on all edges. We solve it on uniform grids and on Chebyshev-graded grids, whose cells become smaller toward the edges. The second is $u-\Delta u=f$ with zero slopes on all edges and $u=\cos\pi x\cos2\pi y+0.3\cos3\pi x$, on uniform grids. It has the form of an implicit time step.
+%
+\begin{figure}
+\centering
+\includegraphics{Figures/Verification-Setup}
+\caption{Manufactured problems of Example~1 on the unit square. (a) Prescribed values, shown on a Chebyshev-graded grid. (b) Zero slopes, on a uniform grid}\label{fig:VerificationSetup}
+\end{figure}
+%
+
+Figure~\ref{fig:Verification}(a) shows the maximum nodal error. The plain operator converges at second order on both grid families, and the corrected operator \eqref{eq:D24} at fourth order. The same second order was observed in three dimensions (Table~S5).
+
+Figure~\ref{fig:Verification}(b) shows the practical gain over classical HWCM. The dense solve takes $0.73\unit{s}$ at $64\times64$ cells and soon becomes infeasible. The cosine-transform solver handles $10^6$ unknowns in $0.04\unit{s}$. On a graded grid with as many unknowns, fast diagonalization needs $0.05\unit{s}$ per solve, after an eigendecomposition that takes $0.5\unit{s}$ and is done once.
+%
+\begin{figure}
+\centering
+\begin{minipage}[t]{0.485\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Verification-Error}\\
+(a)
+\end{minipage}\hfill
+\begin{minipage}[t]{0.485\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Verification-Cost}\\
+(b)
+\end{minipage}
+\caption{Accuracy and cost in Example~1. (a) Maximum nodal error versus cells per direction. (b) Wall time of one solve with $N^2$ unknowns for the classical dense HWCM system, the Bartels--Stewart algorithm, fast diagonalization and the cosine transform (data in Tables~S4 and~S6)}\label{fig:Verification}
+\end{figure}
+%
+
+The spectral property \eqref{eq:Spectrum} guarantees that fast diagonalization is defined on every grid, but not that its result is accurate in floating-point arithmetic. We therefore compared it with the backward-stable Bartels--Stewart algorithm~\cite{bartels1972solution}. The tests used 8760 random graded grids and deliberately adversarial grids, with cell-size ratios up to $10^{12}$ (Tables~S1 to~S3). The eigenvalues were real in every case. The two solutions differed noticeably only on the most extreme grids, where the discrete problem itself is so ill conditioned that no solver can be accurate in double precision. The code can check every solve at the cost of two matrix products and switches to Bartels--Stewart if the check fails (Table~S7). This never happened in our computations.
+
+\subsection{Example~2: order of accuracy for the three models}\label{subsec:Order}
+
+This example verifies the complete scheme for smooth solutions of all three models. The initial state is a sum of two cosine products that satisfies the zero-flux conditions, and $\varepsilon=0.05$. No exact solution is known, so we compare with a computation that is much finer in time or in space. For the test in time, the grid is fixed at $64^2$ cells, and the reference uses 5120 steps. For the test in space, all grids use the same 100 steps, and the reference has $486^2$ cells. The grids are refined by a factor of three, so that the nodes of the coarser grids are also nodes of the finer ones.
+
+Figure~\ref{fig:Order} shows the maximum nodal error. The scheme is second-order accurate in time for each model, although only one linear system is solved per step. In space, the plain operator gives second order and the corrected operator fourth order. This includes the degenerate model with its variable fourth-order term.
+%
+\begin{figure}
+\centering
+\begin{minipage}[t]{0.485\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/PF-Time}\\
+(a)
+\end{minipage}\hfill
+\begin{minipage}[t]{0.485\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/PF-Space}\\
+(b)
+\end{minipage}
+\caption{Order of accuracy for smooth solutions in Example~2. (a) Error versus number of uniform time steps on $64^2$ cells. (b) Error versus cells per direction (data in Tables~S8 and~S9)}\label{fig:Order}
+\end{figure}
+%
+
+\subsection{Example~3: planar interface and graded grids}\label{subsec:Planar}
+
+This example asks how accurately a given grid represents an interface at rest, and what grading can save. The AC equation with $\varepsilon=0.01$ is advanced from a planar interface (Fig.~\ref{fig:PhaseFieldSetups}(a)) to its steady state, and the result is compared with the exact profile \eqref{eq:Profile}. On uniform grids, we compare five spatial operators within the identical scheme. This is possible because the cosine transform diagonalizes all of them. On graded grids, which cluster the cells around the interface, only the plain operator $\mathbf{D}_2$ is available, and fast diagonalization replaces the transform.
+
+Figure~\ref{fig:Interface} shows three results. First, once the interface is resolved, the plain operator is about twice as accurate as the three-point difference, and the corrected operator far more accurate than both. The compact fourth-order scheme is slightly better still, and the cosine pseudo-spectral method is the most accurate by a wide margin. Second, none of the operators is accurate with less than about one node per $\varepsilon$. There, the fourth-order operators have no advantage. Third, grading helps greatly when the position of the interface is known. With 48 graded cells, $\mathbf{D}_2$ reaches the accuracy that it has with 256 uniform cells.
+%
+\begin{figure}
+\centering
+\includegraphics[width=0.485\textwidth]{Figures/Interface-Comparison}
+\caption{Planar interface in Example~3 ($\varepsilon=0.01$): maximum nodal error versus number of cells across the interface for five operators on uniform grids and for $\mathbf{D}_2$ on graded grids; $\varepsilon/h=1$ corresponds to $N=100$ (data in Table~S10)}\label{fig:Interface}
+\end{figure}
+%
+
+In this example, the time step grew by several orders of magnitude, and about twenty steps were sufficient to reach the steady state.
+
+\subsection{Example~4: shrinking circle}\label{subsec:Circle}
+
+The next question is whether interfaces move at the correct speed. Under AC dynamics, a circle shrinks by its curvature. For thin interfaces, its squared radius decreases linearly in time~\cite{allen1979microscopic}:
+%
+\begin{equation}\label{eq:Circle}
+R^2(t)=R_0^2-2\varepsilon^2t.
+\end{equation}
+%
+We start from $R_0=0.3$ with $\varepsilon=0.02$ (Fig.~\ref{fig:PhaseFieldSetups}(b)) and obtain the radius from the area of the inner phase.
+
+Figure~\ref{fig:Circle} compares the computed radius with \eqref{eq:Circle}. With 32 cells per direction, or $\varepsilon/h=0.64$, the circle shrinks too slowly, and its speed varies as the interface passes the grid nodes. From 64 cells on, the rate deviates from the law by a few tenths of a percent (Table~S11), and refining the grid no longer changes it. The remaining deviation is consistent with the finite interface width, which the sharp-interface law neglects. The small constant offset has the same origin, because the area of a diffuse circle slightly exceeds that of the sharp one. The energy decreased in every step on all grids.
+%
+\begin{figure}
+\centering
+\includegraphics[width=0.485\textwidth]{Figures/Circle-Radius}
+\caption{Shrinking circle in Example~4 ($\varepsilon=0.02$): squared radius versus time on three grids, with the sharp-interface law \eqref{eq:Circle}; the curves for $64^2$ and $256^2$ cells coincide}\label{fig:Circle}
+\end{figure}
+%
+
+\subsection{Example~5: formation of drops and grid requirements}\label{subsec:Drops}
+
+We now turn to the degenerate CH equation and to the main example of G\'omez et al.~\cite{gomez2008isogeometric}. A mixture with the mean concentration $0.63$ and random perturbations of at most $0.05$ separates into two phases (Fig.~\ref{fig:PhaseFieldSetups}(c)). The minority phase forms drops. Large drops then grow at the expense of small ones, a slow process called \emph{coarsening}. We use the published value $\varepsilon=0.0183$ and, in addition, $\varepsilon=0.01$, each on three grids. All grids of one $\varepsilon$ start from the same initial state. G\'omez et al. used quadratic isogeometric elements, periodic boundaries and other random numbers. A comparison is therefore meaningful for the energy and the sequence of events, but not for the position of single drops.
+
+Figure~\ref{fig:DropsEnergy} shows the free energy for the finest grid of each $\varepsilon$, including the computation of Example~6. The curves are close to the published values, and they lie on top of each other when plotted against the scaled time \eqref{eq:ScaledTime}. This holds until only a few drops are left and single events become visible as steps in the curves.
+%
+\begin{figure}
+\centering
+\includegraphics[width=0.485\textwidth]{Figures/Drops-Energy}
+\caption{Free energy in Examples~5 and~6 versus scaled time for three values of $\varepsilon$; the dots were read off the energy curve of G\'omez et al.~\cite{gomez2008isogeometric}}\label{fig:DropsEnergy}
+\end{figure}
+%
+
+\subsubsection*{Which grid is sufficient?}
+
+Figure~\ref{fig:DropsFields} compares three grids for $\varepsilon=0.01$. At $\tau=10^4$ the drops have formed, and all grids give nearly the same arrangement. The shapes differ, however. On $128^2$ cells, or $\varepsilon/h=1.3$, the drops are squares with rounded corners aligned with the grid, and this becomes more pronounced with time. On the finer grids they are round. The square shape is a numerical artifact, since the model has no preferred direction.
+%
+\begin{figure}
+\centering
+\begin{minipage}[t]{0.29\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Drops-N128-T4}\\
+(a)
+\end{minipage}\hfill
+\begin{minipage}[t]{0.29\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Drops-N256-T4}\\
+(b)
+\end{minipage}\hfill
+\begin{minipage}[t]{0.29\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Drops-N512-T4}\\
+(c)
+\end{minipage}\\[6pt]
+\begin{minipage}[t]{0.29\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Drops-N128-T6}\\
+(d)
+\end{minipage}\hfill
+\begin{minipage}[t]{0.29\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Drops-N256-T6}\\
+(e)
+\end{minipage}\hfill
+\begin{minipage}[t]{0.29\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Drops-N512-T6}\\
+(f)
+\end{minipage}
+\caption{Concentration in Example~5 with $\varepsilon=0.01$, from the same initial state on $128^2$ (left), $256^2$ (middle) and $512^2$ cells (right). (a)--(c) $\tau=10^4$. (d)--(f) $\tau=10^6$. Blue marks the minority phase, red the majority phase}\label{fig:DropsFields}
+\end{figure}
+%
+
+To quantify the effect, we measure how strongly the interface normals are aligned with the grid. Let $\varphi$ be the angle between $\nabla u$ and the $x$-axis. The anisotropy is:
+%
+\begin{equation}\label{eq:Anisotropy}
+a_4=\frac{\int_{\mathscr{D}}\left\|\nabla u\right\|^2\cos4\varphi\,\mathrm{d}\mathbf{x}}{\int_{\mathscr{D}}\left\|\nabla u\right\|^2\mathrm{d}\mathbf{x}},
+\end{equation}
+%
+where the weight selects the interfaces. The value is zero for circles and close to one for squares with edges along the grid lines. Table~\ref{table:Drops} and Fig.~\ref{fig:DropsAnisotropy} show that $a_4$ depends mainly on $\varepsilon/h$. The values for both $\varepsilon$ fall together. They are large on the coarsest grids, about ten times smaller at $\varepsilon/h\approx2.5$, and negligible at $\varepsilon/h\approx5$.
+%
+\begin{table}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\caption{Computations of Examples~5 and~6. ``Rejected'' is the share of trial steps that were rejected, ``GMRES'' the mean number of iterations per trial step. The number of drops, the anisotropy $a_4$ and the energy refer to the final state.}\label{table:Drops}
+\input{tables/p_drops.tex}
+\end{table}
+%
+%
+\begin{figure}
+\centering
+\includegraphics[width=0.485\textwidth]{Figures/Drops-Anisotropy}
+\caption{Anisotropy \eqref{eq:Anisotropy} of the final state in Examples~5 and~6 versus nodes per length $\varepsilon$}\label{fig:DropsAnisotropy}
+\end{figure}
+%
+
+The energy does not reveal this error. For $\varepsilon=0.01$, the final energies on the three grids differ by less than one percent, and the number of drops is the same. For $\varepsilon=0.0183$, the energy on the coarsest grid ends about six percent too high, where the last drop has kept its square shape. Continuing the coarsest run for $\varepsilon=0.01$ to $\tau=10^8$ did not help: a single drop remained, and it was still a square. The decay of the energy, which is often shown as evidence of a correct computation, is thus not a sufficient check. We recommend at least $\varepsilon/h=2.5$ for energies and coarsening rates, and about four if shapes matter.
+
+On all grids, the concentration stayed between $0.05$ and $0.95$, and the mass was constant up to round-off. The energy decreased between all recorded times, with one exception. On the coarsest grid for $\varepsilon=0.01$ it once rose by about $10^{-5}$.
+
+\subsubsection*{Comparison with other time schemes}
+
+How good is the time scheme? In earlier computations with the same spatial operator and $\varepsilon=0.01$, we used two other integrators. The first is the generalized-$\alpha$ method with Newton iterations and the step control of G\'omez et al.~\cite{gomez2008isogeometric}. Its linear systems are solved by GMRES with a constant-coefficient preconditioner, as here. The second is a stabilized linear BDF2 scheme. It treats the operator with constant coefficients implicitly and the rest explicitly, so a step needs only eight transforms and no iterations. Online Resource~1 gives its formula. The three schemes used their own step control and tolerance, and the earlier runs started from different random numbers. Table~\ref{table:Integrators} therefore compares costs, not errors.
+%
+\begin{table}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Accepted steps and wall time of three time schemes for degenerate CH with $\varepsilon=0.01$, up to three scaled times. All runs used the processor of the laptop. A dash marks a time that was not reached within one hour.}\label{table:Integrators}
+\input{tables/p_integrators.tex}
+\end{table}
+%
+
+All three schemes give nearly the same energy at equal times, but their costs differ. The generalized-$\alpha$ method takes the fewest steps. Each of them requires several linear systems, and the total time was eight to sixteen times that of the present scheme. The linear scheme is the cheapest during separation and early coarsening. Its step size, however, is limited by the explicit treatment of the mobility. The number of steps therefore grows in proportion to the simulated time, and on $256^2$ cells the present scheme overtakes it at late times.
+
+This limit becomes decisive for thin interfaces. In an earlier run with $\varepsilon=0.001$ on $2048^2$ cells, the step of the linear scheme stayed near $11\,\varepsilon^2$ and did not grow. At this step size, reaching the final time of Example~6 would take about nine million steps. The present scheme has no such limit, and its step grows as the evolution slows down (Fig.~\ref{fig:DropsSteps}(a)). The price is a growing number of GMRES iterations, which approaches 100 per step in late coarsening (Fig.~\ref{fig:DropsSteps}(b)). There, the constant-coefficient preconditioner no longer represents the mobility well, because it is small away from the interfaces. The linear solver then also limits the step size. For $\varepsilon=0.001$, more than half of the rejected steps were repeated because GMRES had not converged, not because the error was too large.
+%
+\begin{figure}
+\centering
+\begin{minipage}[t]{0.485\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Drops-Step}\\
+(a)
+\end{minipage}\hfill
+\begin{minipage}[t]{0.485\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Drops-Gmres}\\
+(b)
+\end{minipage}
+\caption{Work of the time scheme in Examples~5 and~6 versus scaled time. (a) Median step size. (b) GMRES iterations per trial step}\label{fig:DropsSteps}
+\end{figure}
+%
+
+\subsection{Example~6: a very thin interface}\label{subsec:Thin}
+
+The last example of drop formation shows that the method scales. We repeat the computation with $\varepsilon=0.001$, one tenth of the smallest value above. Following the grid requirement of Example~5, we use $4096^2$ cells, or 16.8 million unknowns, which gives $\varepsilon/h=4.1$. The computation ran to $\tau=10^8$ on one graphics processor with $24\unit{GB}$ of memory, which was shared with other jobs. It needed 56,782 steps and about four days.
+
+Figure~\ref{fig:Thin} shows the result over six powers of ten in time. The mixture separates into several thousand drops, of which ten are left at the end. Their number falls by a factor of roughly three to four in each decade. The drops remain round to the end, with $a_4=0.06$. This value is of the size expected from Fig.~\ref{fig:DropsAnisotropy}.
+%
+\begin{figure}
+\centering
+\begin{minipage}[t]{0.29\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Thin-T3}\\
+(a)
+\end{minipage}\hfill
+\begin{minipage}[t]{0.29\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Thin-T4}\\
+(b)
+\end{minipage}\hfill
+\begin{minipage}[t]{0.29\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Thin-T5}\\
+(c)
+\end{minipage}\\[6pt]
+\begin{minipage}[t]{0.29\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Thin-T6}\\
+(d)
+\end{minipage}\hfill
+\begin{minipage}[t]{0.29\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Thin-T7}\\
+(e)
+\end{minipage}\hfill
+\begin{minipage}[t]{0.29\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Thin-T8}\\
+(f)
+\end{minipage}
+\caption{Concentration in Example~6 with $\varepsilon=0.001$ on $4096^2$ cells. (a)--(f) $\tau=10^3$, $10^4$, $10^5$, $10^6$, $10^7$ and $10^8$. Every eighth node is shown; colors as in Fig.~\ref{fig:DropsFields}}\label{fig:Thin}
+\end{figure}
+%
+
+No finer computation is available for comparison. The evidence for its accuracy is indirect. The free energy follows the curve of the two larger $\varepsilon$ in scaled time (Fig.~\ref{fig:DropsEnergy}), as it must if all three computations are resolved. Because the domain contains many more drops, the curve is also much smoother. The energy decreased between all recorded times, and the mass changed by less than $10^{-12}$ over the whole computation.
+
+\subsection{Example~7: a pattern frozen by the grid}\label{subsec:Seed}
+
+The last example shows an extreme case of insufficient resolution. Zhang and Wang~\cite{zhang2010nonconforming} studied CH with constant mobility and $\varepsilon=0.001$ on a grid with the spacing $0.01$, which corresponds to $\varepsilon/h=0.1$. A uniform mixture with $u=0$ is disturbed only by a small seed in one corner (Fig.~\ref{fig:PhaseFieldSetups}(d)). In their computation, the pattern that grows from the seed soon stops changing. We ask whether this is a property of the equation or of the grid.
+
+Linear theory gives a first answer. The disturbance that grows fastest from the uniform state has the wavelength:
+%
+\begin{equation}\label{eq:Wavelength}
+\ell=2\sqrt{2}\,\pi\varepsilon\approx0.009.
+\end{equation}
+%
+It is shorter than one cell of the published grid. We therefore solve the problem with the same seed on two grids, with $100^2$ cells as in the published example and with $2048^2$ cells, or $\varepsilon/h=2$.
+
+Figures~\ref{fig:Seed} and~\ref{fig:SeedEnergy} show the results. On the coarse grid, the pattern has the size of single cells. It freezes at about $t=10^{-3}$, and the energy stays constant from then on. On the fine grid, the bands are resolved. They merge and widen, and the energy is still decreasing at the end. The frozen state is thus caused by the grid: an interface that is much thinner than a cell cannot move from one node to the next. The energy decreased on both grids, so it again gives no warning.
+%
+\begin{figure}
+\centering
+\begin{minipage}[t]{0.29\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Seed-N100-1}\\
+(a)
+\end{minipage}\hfill
+\begin{minipage}[t]{0.29\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Seed-N100-3}\\
+(b)
+\end{minipage}\hfill
+\begin{minipage}[t]{0.29\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Seed-N100-5}\\
+(c)
+\end{minipage}\\[6pt]
+\begin{minipage}[t]{0.29\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Seed-N2048-1}\\
+(d)
+\end{minipage}\hfill
+\begin{minipage}[t]{0.29\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Seed-N2048-3}\\
+(e)
+\end{minipage}\hfill
+\begin{minipage}[t]{0.29\textwidth}
+\centering
+\includegraphics[width=\textwidth]{Figures/Seed-N2048-5}\\
+(f)
+\end{minipage}
+\caption{Order parameter in Example~7 on $100^2$ cells (top) and on $2048^2$ cells (bottom) at $t=3\times10^{-4}$, $10^{-2}$ and $0.2$ (left to right). Blue marks $u=-1$, red $u=1$; on the fine grid every second node is shown}\label{fig:Seed}
+\end{figure}
+%
+%
+\begin{figure}
+\centering
+\includegraphics[width=0.485\textwidth]{Figures/Seed-Energy}
+\caption{Free energy versus time in Example~7 on two grids}\label{fig:SeedEnergy}
+\end{figure}
+%
+
+Two remarks on this example are in order. First, our coarse pattern is not the published one. The published time step of $10^{-3}$ is much longer than the time in which the mixture separates, whereas our scheme resolves the separation. Second, only the rings near the corner in Fig.~\ref{fig:Seed}(d) come from the seed. Elsewhere the mixture is unstable as well, and small numerical errors grow into a pattern before the disturbance from the seed arrives. The details of the pattern therefore vary between computers. In two runs on different machines, the energies differed by a few percent during separation and early coarsening.
+
+
+\section{Discussion and limitations}\label{sec:Discussion}
+
+Table~\ref{table:Guide} summarizes the choices that worked in our computations.
+%
+\begin{table}
+\centering
+\small
+\caption{Practical recommendations.}\label{table:Guide}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.71\textwidth}}
+\toprule
+decision & recommendation\\
+\midrule
+interface resolution & Use $\varepsilon/h\ge2.5$ for energies and coarsening rates, and $\varepsilon/h\approx4$ where shapes matter (Fig.~\ref{fig:DropsAnisotropy}).\\\addlinespace
+checking a result & Do not rely on the decay of the energy. Look at the shapes, for example through $a_4$, and compare energies in scaled time $t/\varepsilon^2$.\\\addlinespace
+grid & Use a uniform grid if interfaces move through the whole domain. Use a graded grid if their position is known (Fig.~\ref{fig:Interface}).\\\addlinespace
+operator & Use $\mathbf{D}_2^{(4)}$ on uniform grids with zero-flux conditions, since it costs nothing extra. Use $\mathbf{D}_2$ on graded grids and for general prescribed values.\\\addlinespace
+time scheme & Use the scheme of Section~\ref{sec:TimeStepping} with $\mathrm{tol}=2\times10^{-5}$ and a GMRES tolerance a few times smaller. A linear scheme is cheaper for short simulations of early coarsening (Table~\ref{table:Integrators}).\\\addlinespace
+when not to use HWCM & For smooth problems on uniform boxes with zero-flux or periodic conditions, a cosine pseudo-spectral operator is more accurate at the same cost (Fig.~\ref{fig:Interface}).\\
+\bottomrule
+\end{tabular}
+\end{table}
+%
+
+The last recommendation deserves a comment. On uniform grids, the pseudo-spectral operator could be used in our scheme without any other change, and it needs fewer nodes per interface. The advantage of HWCM is that the same formulation, the same scheme and a fast solver remain available on graded grids and for prescribed boundary values.
+
+Proved results and observations should be kept apart. Proved are the three-term identity \eqref{eq:Identity} and the real spectrum \eqref{eq:Spectrum} on every grid. The fourth-order correction, the symmetry on uniform grids and the conservation of mass are proved as well. Observed, but not proved, are the conditioning of the eigenvectors, the decay of the free energy, the bounds on $u$ and the number of GMRES iterations. The required resolution was found by experiment for drops in two dimensions, and other models may need more nodes.
+
+The method has several limitations. The fast solvers require rectangular domains; curved boundaries need geometry maps or coupled patches. Refinement along grid lines is not local, so grading does not help when many interfaces are spread over the domain. The preconditioner loses efficiency in late coarsening with degenerate mobility, and a better one would directly reduce the cost of long simulations. Mass is conserved exactly for the degenerate model on uniform grids only. Finally, all phase-field examples are two-dimensional, although the operators and the solver apply in three dimensions without change.
+
+
+\section{Conclusions}\label{sec:Conclusions}
+
+Written in nodal values, Haar wavelet collocation is midpoint quadratic-spline collocation, and its second-derivative operator has real, distinct and nonpositive eigenvalues on every grid. This property makes fast diagonalization available on arbitrary graded tensor grids. It also guarantees that the constant-coefficient operators of implicit phase-field steps are positive and can be used as solvers or preconditioners.
+
+On this basis, a single linearly implicit scheme advances the Allen--Cahn equation and two forms of the Cahn--Hilliard equation. One of them has a degenerate mobility and a logarithmic free energy. The scheme is second-order accurate in time, reaches fourth order in space on uniform grids, and conserves mass. Its step size is not limited by stability. This allowed us to follow the coarsening of drops with an interface parameter of $0.001$ over many orders of magnitude in time.
+
+The computations also carry a warning. Grids with about one node per $\varepsilon$ produce smooth, energy-decreasing and mass-conserving solutions with wrong shapes, and still coarser grids produce patterns that never evolve. About four nodes per $\varepsilon$ were needed for round drops. Next steps are a preconditioner that accounts for the variable mobility, three-dimensional computations, and coupling to elasticity.
+
+
+\backmatter
+
+\bmhead{Supplementary information}
+Online Resource~1 (ESM\_1.pdf) has two parts. Part~A states formally and proves Results~1 to~5; Result~2 is the spectral property \eqref{eq:Spectrum}. Part~B contains Tables~S1 to~S13, which are cited in the text, and the two integrators used for comparison in Section~\ref{subsec:Drops}.
+
+
+\section*{Statements and Declarations}
+
+\bmhead{Funding}
+This research did not receive any specific grant from funding agencies in the public, commercial, or not-for-profit sectors.
+
+\bmhead{Competing interests}
+The authors have no relevant financial or non-financial interests to disclose.
+
+\bmhead{Author contributions}
+Conceptualization, methodology, software, validation, formal analysis, investigation, resources, data curation, writing -- original draft, writing -- review and editing, visualization, supervision and project administration: Farshid Mossaiby and Saeed Bahramifar.
+
+\bmhead{Data and code availability}
+The data and code that support the findings of this study are openly available at \repo. The repository contains the implementation, the tests, the stored numerical results, and the scripts that produce every table and figure. Dependencies are listed in \texttt{requirements.txt} (CPU) and \texttt{requirements-gpu.txt} (GPU).
+
+\bmhead{Use of generative AI}
+During the preparation of this work, the authors used generative artificial intelligence (AI) tools. They assisted with coding the numerical examples and with drafting and formatting the manuscript. After using these tools, the authors reviewed, edited and verified the content as needed, and take full responsibility for the accuracy, integrity and content of the published article.
+
+\bmhead{Ethics approval}
+Not applicable.
+
+\begin{appendices}
+\renewcommand{\theHequation}{A.\arabic{equation}}   % link anchors distinct from those of (1), (2), ...
+
+
+\section{The three-term identity}\label{app:Identity}
+
+Let $\delta_k=(h_k+h_{k+1})/2$ be the distance between neighboring midpoints. For every quadratic spline $s$ on the grid, with nodal values $U_k=s(m_k)$ and cell values $c_k=s''$ on cell $k$, the interior rows of \eqref{eq:Identity} read:
+%
+\begin{equation}\label{eq:Interior}
+\frac{U_{k+1}-U_k}{\delta_k}-\frac{U_k-U_{k-1}}{\delta_{k-1}}=\frac{h_{k-1}^2}{8\delta_{k-1}}c_{k-1}+\left(h_k-\frac{h_k^2}{8\delta_{k-1}}-\frac{h_k^2}{8\delta_k}\right)c_k+\frac{h_{k+1}^2}{8\delta_k}c_{k+1}.
+\end{equation}
+%
+The left-hand side is the standard difference of slopes between midpoints, and the right-hand side is a weighted average of $u''$ over three cells. At the left end, with a prescribed value $g_0=s(a)$ or a zero slope, the first row is:
+%
+\begin{align}
+\frac{U_2-U_1}{\delta_1}-\frac{2(U_1-g_0)}{h_1}&=\left(\frac{3h_1}{4}-\frac{h_1^2}{8\delta_1}\right)c_1+\frac{h_2^2}{8\delta_1}c_2&&\text{(value prescribed)},\label{eq:ValueRow}\\
+\frac{U_2-U_1}{\delta_1}&=\left(h_1-\frac{h_1^2}{8\delta_1}\right)c_1+\frac{h_2^2}{8\delta_1}c_2&&\text{(zero slope)},\label{eq:SlopeRow}
+\end{align}
+%
+and symmetrically at the right end. The matrix $\mathbf{A}$ has positive entries on its three diagonals and is strictly diagonally dominant by columns, so it is always invertible (Result~1 of Online Resource~1). On a uniform grid, the interior rows reduce to the three-point difference on the left. The weights on the right are then $1/8$, $6/8$ and $1/8$.
+
+\end{appendices}
+
+\bibliography{main}
+
+\end{document}

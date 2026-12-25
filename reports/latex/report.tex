@@ -668,7 +668,7 @@ The four runs on the GPU give the same energies to all printed digits (Table~\re
 
 \subsection{Resolved Example III}\label{subsec:Paper2Resolved}
 
-To check whether the frozen pattern of Example~III is physics or grid pinning, we reran it with the interface resolved: $N = 2048$ ($\varepsilon/h = 2$, 4.2 million unknowns) on the GPU, with the same initial data and staged step sizes (2,000 steps each at $\Delta t = 10^{-7}$, $10^{-6}$, $10^{-5}$ and $10^{-4}$), up to $t = 0.22$ (Table~\ref{table:Paper2Resolved} and Fig.~\ref{fig:Paper2Resolved}).
+To check whether the frozen pattern of Example~III is physics or grid pinning, we reran it with the interface resolved: $N = 2048$ ($\varepsilon/h = 2$, 4.2 million unknowns) on the GPU, with a seed of the same amplitude and staged step sizes (2,000 steps each at $\Delta t = 10^{-7}$, $10^{-6}$, $10^{-5}$ and $10^{-4}$), up to $t = 0.22$ (Table~\ref{table:Paper2Resolved} and Fig.~\ref{fig:Paper2Resolved}).
 %
 \begin{table}
   \centering
@@ -691,6 +691,8 @@ To check whether the frozen pattern of Example~III is physics or grid pinning, w
   \caption{Example~III of Paper~2: energy on Paper~2's grid spacing ($\varepsilon/h = 0.1$) and with the interface resolved ($\varepsilon/h = 2$), the frozen state on $N = 100$, and the resolved run at four times. The panel at $t = 2 \times 10^{-4}$ is aliased: the pattern is finer than the $512^2$ image used for plotting.}\label{fig:Paper2Resolved}
 \end{figure}
 %
+
+\emph{Correction (December 25, 2026).} In this run the seed was scaled with the grid: it covered eight cells, that is, $(0, 0.004)^2$ instead of $(0, 0.08)^2$, so the initial data were not those of the run on $N = 100$. We repeated the run with the correct seed and the linearly implicit Jacobian scheme (\texttt{experiments/paper\_runs.py seed}). It gives $E = -0.186$ at $2 \times 10^{-3}$, $-0.221$ at $2 \times 10^{-2}$ and $-0.237$ at $0.2$, close to the values below, and it does not freeze either, so the conclusions stand. Away from the seed, separation is triggered by rounding errors in both runs.
 
 The resolved run does not freeze. The whole domain decomposes at $t \approx 10^{-4}$ into a pattern of wavelength $2\pi\sqrt{2}\,\varepsilon \approx 0.009$, smaller than Paper~2's $h$, and then coarsens steadily: $E = -0.189$ at $2 \times 10^{-3}$, $-0.223$ at $2 \times 10^{-2}$ and $-0.238$ at $0.22$. On Paper~2's mesh the dynamics are therefore wrong, not just inaccurate: the most unstable wavelength cannot be represented, so the grid only develops the rings seeded by the initial data, and then pins them. The pinned state has a lower energy ($-0.244$) than the resolved state at $t = 0.22$, because an interface thinner than a cell is charged far too little gradient energy. Examples~III and IV need $\varepsilon/h \gtrsim 1$, about $10^6$ unknowns, to be meaningful. The resolved run costs $50 \unit{ms}$ per step for 4.2 million unknowns, about $12 \unit{ns}$ per unknown per step, against $120 \unit{ns}$ on the CPU at $10^4$ unknowns. Paper~2's element would need about 12.6 million unknowns for the same $h$; a sparse direct factorization of that size (of the order of $10^9$ non-zeros, tens of gigabytes) does not fit in a laptop's memory, and an iterative solver would need a multigrid preconditioner for a fourth-order nonconforming element. For the IHWC scheme the resolved run is the same code with a larger $N$.
 

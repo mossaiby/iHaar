@@ -504,8 +504,14 @@ class LinJacLogCH(LinImplicitLogCH):
         super().__init__(N, eps, **kw)
         self.single, self.guess = single, guess
 
+    def _pinv(self, c0, dt, st):
+        """Constant-coefficient preconditioner, diagonal in the eigenvector basis."""
+        m = self.m
+        Mbar = st["Mbar"] if self.mbar == "mean" else float(st["M"].max())
+        return 1.0 / (c0 + dt * (m + self.eps ** 2 * Mbar * m * m))
+
     def _trial(self, dt):
-        xp, e2, m = self.xp, self.eps ** 2, self.m
+        xp = self.xp
         if self.uhat_old is None:
             c0, ubh, base = 1.0, self.uhat, self.uhat
         else:
@@ -516,8 +522,7 @@ class LinJacLogCH(LinImplicitLogCH):
         st = self._linearize(ubh)
         r0 = base - c0 * ubh + dt * self._L_hat(ubh)
         r00 = float(r0[(0,) * r0.ndim])                    # mean mode, before any float32 cast
-        Mbar = st["Mbar"] if self.mbar == "mean" else float(st["M"].max())
-        Pinv = 1.0 / (c0 + dt * (m + e2 * Mbar * m * m))
+        Pinv = self._pinv(c0, dt, st)
         x0 = None
         if self.guess and self.uhat_old2 is not None:
             x0 = self._predict(dt) - ubh

@@ -5,9 +5,11 @@
 - **Code:**
   - Solver: `ihaar/degenerate.py`.
   - Drivers: `experiments/degenerate_ch.py` and `experiments/degenerate_figs.py`.
+  - Drop-shape measure: `experiments/ch_anisotropy.py`.
   - Data: `results/E19_*`.
   - Test: `tests/test_degenerate.py`.
-- **Hardware:** Ryzen 7 5800U laptop CPU (NumPy) and an RTX 3050 Ti Laptop GPU, 4 GB (CuPy).
+- **Hardware:** Ryzen 7 5800U laptop CPU (NumPy) and an RTX 3050 Ti Laptop GPU, 4 GB (CuPy). The two longest runs (ε = 0.001 to t = 10⁻⁴ on 2048² and 4096²) used an RTX 3090 shared with other jobs.
+- **LaTeX version:** `reports/latex/report.pdf` covers the same results in more detail.
 
 ## 1. Task 1: degenerate mobility and logarithmic potential
 
@@ -21,7 +23,7 @@ We solve the following problem on (0,1)² with homogeneous Neumann conditions:
 
 **Link to Paper 1.** Paper 1, eq. (10), is c_t = ∇·( c(1−c) ∇( μ* − Δc ) ), with μ* = 3α[ (1/2θ) ln(c/(1−c)) + 1 − 2c ].
 
-- Multiplying our chemical potential by 1/(2θ) and rescaling time gives exactly their equation, with θ/(3α) = ε²/2 (as stated in the task) and t_Paper1 = ε² t_ours.
+- Multiplying our chemical potential by 3α/(2θ) and rescaling time gives exactly their equation, with θ/(3α) = ε²/2 (as stated in the task) and t_Paper1 = ε² t_ours.
 - For θ = 3/2 this means α = 1/ε², so:
 
 | our ε | Paper 1 α |
@@ -62,7 +64,7 @@ This is the same PDE, not a regularization. The logarithm appears only in the en
 
       ∇·( M ∇w ) = ½ [ Δ(Mw) + M Δw − w ΔM ].
 
-  With the symmetric Δ_h, this conserves h² Σ u to round-off: measured drift 10⁻¹⁴.
+  With the symmetric Δ_h, this conserves h² Σ u to round-off: the measured drift is of order 10⁻¹⁴ in the shorter runs and at most 4.2×10⁻¹³ in the longest ones (about 10⁻¹¹ for gen-α, set by its Newton tolerance).
 - **Time:** linear, stabilized, semi-implicit, variable-step BDF2. With m = −Δ_h:
   - the linear diffusion Δu is implicit and exact;
   - the constant-coefficient operator S m + A ε² m² (A = max M = 1/4, S = 1.5) is subtracted on the left and added back explicitly;
@@ -74,7 +76,9 @@ This is the same PDE, not a regularization. The logarithm appears only in the en
 - A BDF1 solution computed from the same right-hand side gives the error estimate e = ‖u_BDF2 − u_BDF1‖/‖u_BDF2‖.
 - A step is rejected if e > tol, and the new step is dt ← 0.9 (tol/e)^{1/2} dt.
 - The difference from Paper 1 is tol = 2×10⁻⁵ instead of their 10⁻³. With 10⁻³ this linear scheme lets u overshoot to about −0.1 and 1.1 during spinodal decomposition. Paper 1's fully implicit scheme does not overshoot at tol = 10⁻³.
-- As a safeguard, a step that leaves [0,1] is rejected and the step size is halved. This triggered in fewer than 0.3% of the rejections.
+- As a safeguard, a step that leaves [−b, 1+b] is rejected and the step size is halved. b = 0 in all runs except those at ε = 0.001, where b = 0.05 (Section 1.4).
+
+This linear scheme is one of three time integrators in this report. The others are Paper 1's generalized-α scheme (Section 2.5) and a linearly implicit scheme with the full Jacobian (Section 2.6).
 
 ### 1.3 Validation: Paper 1's own case (α = 3000, c̄ = 0.63)
 
@@ -108,14 +112,14 @@ Before running the requested ε values, we reproduced Paper 1's main example (th
 
 Both cases start from c̄ = 0.63 ± 0.05, like Section 1.3. Times are in Paper 1's units (t_G = ε² t), so ε = 0.01 is Paper 1's equation with α = 10⁴ and ε = 0.001 is α = 10⁶. In these units the dynamics scale like ε⁴ (like ε² in the task's own time t, since the fastest spinodal mode grows at a rate ∝ 1/ε²): everything at ε = 0.001 happens about 10⁴ times earlier in t_G than at ε = 0.01, and ε = 0.01 is about 11 times earlier than α = 3000. The runs confirm this: E first reaches −0.0187 at t_G = 1.26×10⁻⁴ (α = 3000), 1.17×10⁻⁵ (ε = 0.01) and 1.16×10⁻⁹ (ε = 0.001).
 
-**ε = 0.01 (α = 10⁴).** Resolution needs ε/h ≳ 2, so N ≥ 256.
+**ε = 0.01 (α = 10⁴).** Resolution needs ε/h ≳ 2.5, so N ≥ 256 (Section 1.5 gives the reason for this limit).
 
 | run | ε/h | t reached | steps | rejected | wall | E(10⁻⁵) | E(10⁻⁴) | E(10⁻³) | E(5×10⁻³) | E(10⁻²) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | linear, 128², CPU | 1.3 | 4×10⁻² | 243,678 | 163,792 | 881 s | −0.0196 | −0.0363 | −0.0471 | −0.0529 | −0.0529 |
 | linear, 256², CPU | 2.6 | 10⁻² | 86,149 | 1,194 | 618 s | −0.0184 | −0.0370 | −0.0478 | −0.0522 | −0.0524 |
 | linear, 512², GPU | 5.1 | 10⁻² | 92,338 | 1,022 | 984 s | −0.0187 | −0.0345 | −0.0450 | −0.0495 | −0.0518 |
-| gen-α, 128², CPU | 1.3 | 5 (steady) | 1,494 | 597 | 1,337 s | −0.0193 | −0.0367 | −0.0473 | −0.0520 | −0.0520 |
+| gen-α, 128², CPU | 1.3 | 5.2 (stationary) | 1,494 | 597 | 1,337 s | −0.0193 | −0.0367 | −0.0473 | −0.0520 | −0.0520 |
 | gen-α, 256², CPU | 2.6 | 7.6×10⁻³ | 1,286 | 526 | 3,600 s | −0.0187 | −0.0374 | −0.0475 | −0.0514 | — |
 | gen-α, 512², GPU | 5.1 | 2.4×10⁻⁴ | 816 | 330 | 2,400 s | −0.0183 | −0.0376 | — | — | — |
 
@@ -123,19 +127,58 @@ Both cases start from c̄ = 0.63 ± 0.05, like Section 1.3. Times are in Paper 1
 - The energies of the three grids agree to within 0.003 up to 10⁻²; the remaining spread is the realization effect of Section 1.3.
 - u stays in (0,1) at every step: [0.023, 0.999] on 256² and [0.002, 0.99995] on 512². Mass drift is below 2×10⁻¹⁴ for the linear scheme and 2×10⁻¹¹ for gen-α (Newton tolerance).
 - The linear scheme's Δt plateaus at about 10⁻⁷ after t ≈ 10⁻³ (`reports/figures/dlc_dt_eps.png`), ten times smaller than at α = 3000. That matches the ε⁴ speed-up of the dynamics, so the number of steps per stage of coarsening is about the same, while the grid needed grows like 1/ε². The 128² run, which is under-resolved, also rejects 40% of its trial steps (bound safeguard and error control).
-- The gen-α run (Paper 1's time marching, Section 2.5) gives the same energies as the linear scheme on the same grid (−0.0473 against −0.0471 at 10⁻³) and reaches steady state at t = 5 in 1,494 steps; its Δt grows to 4.
+- The gen-α run (Paper 1's time marching, Section 2.5) gives the same energies as the linear scheme on the same grid (−0.0473 against −0.0471 at 10⁻³) and becomes stationary: it runs to t = 5.2 in 1,494 steps, with Δt growing to 4.
+- That stationary state is not the physical one. It still holds three squarish drops of unequal size, with E = −0.0520 from t ≈ 0.03 on, while the linear scheme on the same grid coarsens to a single drop with E = −0.0551 at t = 4×10⁻². We read it as grid pinning at ε/h = 1.3 (Section 1.5).
 
-**ε = 0.001 (α = 10⁶).** This needs N = 1024 even for ε/h = 1, which is only marginal resolution. We ran the linear scheme on the GPU with a 30-minute budget:
+**ε = 0.001 (α = 10⁶).** This needs N = 1024 even for ε/h = 1. We ran it on 1024², 2048² (4.2 million unknowns) and 4096² (16.8 million unknowns). The 4096² run is the main result; the other two serve as grid checks and for comparing the integrators. All runs are on the GPU.
 
-| run | ε/h | t reached | steps | rejected | wall | E(10⁻⁹) | E(10⁻⁸) | E(10⁻⁷) | E(10⁻⁶) | E(3×10⁻⁶) |
-|---|---|---|---|---|---|---|---|---|---|---|
-| linear, 1024², GPU | 1.0 | 3.4×10⁻⁶ | 27,534 | 20,788 | 1,800 s | −0.0187 | −0.0366 | −0.0475 | −0.0531 | −0.0546 |
-| gen-α, 1024², GPU | 1.0 | 2.9×10⁻⁹ | 453 | 5 | 1,800 s | −0.0186 | — | — | — | — |
+| run | ε/h | t reached | steps | rejected | wall | E(10⁻⁹) | E(10⁻⁸) | E(10⁻⁷) | E(8.2×10⁻⁷) | E(3.9×10⁻⁶) | E(10⁻⁴) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linear, 1024², b = 0 | 1.0 | 3.4×10⁻⁶ | 27,534 | 20,788 | 1,800 s | −0.0184 | −0.0363 | −0.0473 | −0.0526 | — | — |
+| linear, 1024², b = 0.05 | 1.0 | 1.0×10⁻⁴ | 74,486 | 50,065 | 4,484 s | −0.0184 | −0.0363 | −0.0473 | −0.0526 | −0.0549 | −0.0571 |
+| gen-α, 1024² | 1.0 | 3.0×10⁻⁸ | 1,875 | 861 | 23,887 s | −0.0184 | — | — | — | — | — |
+| linear, 2048², b = 0.05 | 2.0 | 8.2×10⁻⁷ | 72,263 | 237 | 18,687 s | −0.0188 | −0.0351 | −0.0462 | −0.0517 | — | — |
+| Jacobian, 2048², from 8.2×10⁻⁷ | 2.0 | 3.9×10⁻⁶ | 5,715 | 1,139 | 10,822 s | — | — | — | −0.0517 | −0.0545 | — |
+| Jacobian, 2048², from 3.9×10⁻⁶ | 2.0 | 1.0×10⁻⁴ | 20,346 | 5,401 | 84,298 s † | — | — | — | — | −0.0545 | −0.0571 |
+| Jacobian, 4096², from t = 0 | 4.1 | 1.0×10⁻⁴ | 56,782 | 14,396 | 360,772 s † | −0.0189 | −0.0352 | −0.0461 | −0.0518 | −0.0544 | −0.0568 |
 
-- The run is far into coarsening: with the ε⁴ scaling, t_G = 3.4×10⁻⁶ at ε = 0.001 corresponds to t_G = 3.4×10⁻² at ε = 0.01. The energy at 10⁻⁷ (−0.0475) is that of ε = 0.01 at 10⁻³ (−0.0478); the lower late energy (−0.0546 against −0.0524) is the under-resolution effect also seen on 128² at ε = 0.01 (−0.0529).
-- The gen-α run on the same grid (30-minute budget) reached only 2.9×10⁻⁹, the end of spinodal decomposition, in 453 steps at 3.9 s per trial step; up to there it gives the same energy as the linear run (−0.0186 against −0.0187 at 10⁻⁹). Its cost per stage of the dynamics is the same as at ε = 0.01 (Section 2.5).
-- At ε/h = 1 the linear scheme is at the edge of its resolution. Almost all rejections (20,786 of 20,788) come from the bound safeguard; u touches 0 and 1 to three digits but never leaves [0,1]. Mass drift is 6×10⁻¹⁴.
-- The typical Δt grows from 4×10⁻¹¹ at 10⁻⁷ to 2×10⁻¹⁰ at 1–4×10⁻⁶. At ε = 0.01 it levels off at 1.1–1.2×10⁻⁷, the same on 256² and 512², so the plateau is set by the interface width, not by the grid. Steady state at ε = 0.001 should come near t_G ≈ 5×10⁻⁴ (the ε = 0.01 value of 5 times ε⁴ scaling). With Δt of order 2×10⁻¹⁰ that is about 2×10⁶ steps, roughly a day on this GPU, so steady state is impractical for the linear scheme; Paper 1's implicit integrator (Section 2.5) is the way to go further.
+(† RTX 3090, shared with other jobs. Each Jacobian run on 2048² continues the 2048² run in the row above it, and its counts are its own. Wall times exclude periods when the laptop slept or the run was paused.)
+
+![Snapshots for ε = 0.001 on 4096²](figures/dlc_snap_lj_eps001.png)
+
+- **4096².** u stays in [0.059, 0.936] at every accepted step, and the mass drift is 3.2×10⁻¹³. About 4,600 drops form by t = 10⁻⁹ and then coarsen steadily: 461 are left at 10⁻⁷, 119 at 10⁻⁶, 31 at 10⁻⁵ and 10 at 10⁻⁴.
+- **t = 10⁻⁴ is not steady state.** Ten drops remain and the energy is still decreasing. In units of ε the domain is ten times wider than at ε = 0.01, so the ε⁴ scaling, which maps the stages of local coarsening, does not carry over the time at which only one drop is left.
+- **1024² is under-resolved.** With b = 0, almost all rejections (20,786 of 20,788) come from the bound safeguard. With b = 0.05 the run reaches 10⁻⁴ in 75 minutes, but u reaches −0.050 and 1.049, two thirds of the trial steps are rejected, and the energy lies below that of the finer grids for most of the run.
+- **2048² with the linear scheme.** Δt levels off at 1.1×10⁻¹¹ from t ≈ 2×10⁻⁷ on, whatever the tolerance: this is a stability limit. Reaching 10⁻⁴ would take about 15 days on the laptop, which is why we wrote the Jacobian scheme (Section 2.6).
+- **gen-α does not help here.** Its steps are only 3–5 times the linear scheme's during spinodal decomposition, at 110 times the cost per trial step, and from t ≈ 3×10⁻⁹ on Algorithm 1 rejects nearly half of them.
+
+### 1.5 Grid effect on the drop shape
+
+On 1024² and 2048² the late drops are not round: at t = 10⁻⁴ they are rectangles aligned with the grid on 1024², squares with rounded corners on 2048², and circles on 4096². The model is isotropic, so this is a discretization error.
+
+![ε = 0.001 on 1024², 2048² and 4096² at t = 10⁻⁵ and 10⁻⁴](figures/dlc_grid_eps001.png)
+
+We measure it with a₄, the average of cos 4φ weighted by |∇u|², where φ is the direction of ∇u. It is 0 for a circle and 0.98 for a square aligned with the grid. (It should be read only while there are drops, since a straight interface along a grid line also gives 1.)
+
+| ε | grid | ε/h | t | a₄ | drops |
+|---|---|---|---|---|---|
+| 0.0183 | 64² | 1.2 | 10⁻² | 0.44 | 2 |
+| 0.0183 | 128² | 2.3 | 10⁻² | 0.06 | 2 |
+| 0.0183 | 256² | 4.7 | 10⁻² | 0.00 | 2 |
+| 0.01 | 128² | 1.3 | 10⁻² | 0.70 | 2 |
+| 0.01 | 256² | 2.6 | 10⁻² | 0.07 | 3 |
+| 0.01 | 512² | 5.1 | 10⁻² | 0.01 | 2 |
+| 0.001 | 1024² | 1.0 | 10⁻⁴ | 0.95 | 1 |
+| 0.001 | 2048² | 2.0 | 10⁻⁴ | 0.57 | 6 |
+| 0.001 | 4096² | 4.1 | 10⁻⁴ | 0.06 | 10 |
+
+![Energy, step size and a₄ on the three grids](figures/dlc_lj_eps001.png)
+
+- **It depends mainly on ε/h.** The likely cause is that the error of the discrete Laplacian depends on direction. When the interface (about 1.8ε wide: 3.7 cells on 2048², 7.3 on 4096²) spans only a few cells, its energy per unit length depends on its orientation, and the drops relax towards the shape that is cheapest on the grid.
+- **It grows with time.** On 2048², a₄ rises from 0.15 at 8.2×10⁻⁷ to 0.57 at 10⁻⁴; on 4096² it stays below 0.06.
+- **The energy hardly shows it.** The energies on 2048² and 4096² differ by at most 0.7% from 10⁻⁹ to 10⁻⁴ wherever both were recorded, so agreement of the energy alone does not prove that the grid is fine enough.
+- **Coarsening differs at late times.** The characteristic length agrees within about 1% up to 5×10⁻⁶, but is larger on 2048² by 6% at 10⁻⁵, 11% at 2×10⁻⁵ and 34% at 10⁻⁴. With 6 and 10 drops left, part of the last difference is chance.
+- **Grid needed.** ε/h ≈ 2.5 is the least that keeps the drops round to the eye at the two larger ε, and ε/h ≈ 4 is safe in all our runs. At ε = 0.001, 2048² is good enough for the energy and early coarsening, but the late drop shapes need 4096².
 
 ## 2. Computational cost against Paper 1
 
@@ -204,7 +247,7 @@ Paper 1 reports no wall-clock times. Its cost can be rebuilt from the algorithm 
 
 ### 2.4 GPU
 
-The same code runs on the GPU through CuPy (`--gpu`). Times per trial step at ε = 0.01 and ε = 0.001:
+The same code runs on the GPU through CuPy (`--gpu`). Times per trial step at ε = 0.01 (1024² to 4096²: ε = 0.001):
 
 | integrator | grid | device | unknowns | ms per trial step | ns per unknown per trial step |
 |---|---|---|---|---|---|
@@ -214,10 +257,16 @@ The same code runs on the GPU through CuPy (`--gpu`). Times per trial step at ε
 | gen-α | 128² | CPU | 1.6×10⁴ | 640 | 39,000 |
 | gen-α | 256² | CPU | 6.6×10⁴ | 1,990 | 30,000 |
 | gen-α | 512² | GPU | 2.6×10⁵ | 2,100 | 8,000 |
-| gen-α | 1024² | GPU | 1.0×10⁶ | 3,940 | 3,800 |
+| gen-α | 1024² | GPU | 1.0×10⁶ | 3,936 | 3,750 |
+| linear | 2048² | GPU | 4.2×10⁶ | 147 | 35 |
+| Jacobian, 20 GMRES iterations | 2048² | GPU | 4.2×10⁶ | 1,580 | 377 |
+| Jacobian, 95 GMRES iterations | 2048² | RTX 3090 | 4.2×10⁶ | 3,270 | 781 |
+| Jacobian, 59 GMRES iterations | 4096² | RTX 3090 | 1.7×10⁷ | 5,070 | 302 |
+
+(GPU: RTX 3050 Ti. The RTX 3090 was shared with other jobs, so its times are upper bounds. The GMRES iterations are averages per trial step.)
 
 - For the linear scheme the GPU is about three times cheaper per unknown, and it handles four times the unknowns of the CPU at 1.5 times the time per step. Below about 10⁵ unknowns the GPU is limited by kernel-launch latency and is no faster than the CPU (Section 3.3).
-- For gen-α the gain is four to eight times per unknown (the 1024² run at ε = 0.001 also needs fewer GMRES iterations per Newton iteration, 13 against 23). The Krylov orthogonalization (dot products and vector updates over up to 60 basis vectors) keeps the GPU less busy than the DCTs alone would.
+- For gen-α the gain is four to eight times per unknown (the 1024² run at ε = 0.001 also needs fewer GMRES iterations per Newton iteration, 13 against 30 on 128² at ε = 0.01). The Krylov orthogonalization (dot products and vector updates over up to 60 basis vectors) keeps the GPU less busy than the DCTs alone would.
 - The GPU has 4 GB of memory. The linear scheme fits 4.2×10⁶ unknowns (Section 3.4); gen-α stores 60 Krylov vectors and fits about 1–2×10⁶.
 
 ### 2.5 Paper 1's time marching on the IHWC discretization
@@ -263,7 +312,7 @@ To separate the effect of the time integrator from that of the spatial discretiz
 - **Same solution.** At 4×10⁻² the gen-α and linear runs give the same energy on the same grid (−0.0474 on 128²), so the two integrators converge to the same coarsening path; they differ only in cost.
 - **Linear solves.** The DCT-diagonal preconditioner needs 22–29 GMRES iterations per Newton iteration, slightly fewer than Paper 1's 30–40 with Jacobi. Newton converges in about 3 iterations, as in Paper 1.
 - **Cost per step.** A trial step costs two nonlinear solves of about 3 Newton iterations and 25 GMRES iterations each, so about 2 × 3 × 25 × 7 ≈ 1,000 DCTs plus the Krylov orthogonalization. That is about 130 times the 8 DCTs of a linear step, and the measured time per trial step (127 ms against 0.44 ms on 64²) is about 290 times, because the orthogonalization over up to 60 Krylov vectors adds work that does not appear in the DCT count.
-- **Which integrator to use.**
+- **Which integrator to use at α = 3000.**
   - Up to t ≈ 10⁻², the linear scheme is 20–35 times cheaper in wall time, despite needing 5–15 times as many steps.
   - Beyond that, only the implicit scheme gets anywhere: its Δt grows to 0.1–1, and steady state (t = 1) costs 155 s on 64² and 624 s on 128², whereas the linear scheme stays at Δt ≈ 10⁻⁶ and would need about 10⁶ steps per unit of t_G.
   - The natural hybrid is the linear scheme through spinodal decomposition and early coarsening, then a switch to gen-α once the linear Δt stops growing.
@@ -271,24 +320,36 @@ To separate the effect of the time integrator from that of the spatial discretiz
 
 **Results, ε = 0.01 and ε = 0.001.** Accepted steps (and wall time) to reach a given time; ε = 0.001 times are scaled by 10⁴ (the ε⁴ scaling of Section 1.4) so that the columns are the same stage of the dynamics:
 
-| run | 10⁻⁵ | 10⁻⁴ | 10⁻³ | 10⁻² | steady state |
+| run | 10⁻⁵ | 10⁻⁴ | 10⁻³ | 10⁻² | end of run (actual time) |
 |---|---|---|---|---|---|
-| gen-α, 128², CPU | 257 (47 s) | 712 (241 s) | 1,147 (559 s) | 1,442 (995 s) | 1,494 (1,337 s) at t = 5 |
+| gen-α, 128², CPU | 257 (47 s) | 712 (241 s) | 1,147 (559 s) | 1,442 (995 s) | 1,494 (1,337 s) at t = 5, pinned |
 | gen-α, 256², CPU | 258 (264 s) | 705 (1,063 s) | 1,110 (2,533 s) | — | — |
 | gen-α, 512², GPU | 255 (287 s) | 695 (1,699 s) | — | — | — |
-| gen-α, 1024², GPU, ε = 0.001 | 260 (781 s) | — | — | — | — |
+| gen-α, 1024², GPU, ε = 0.001 | 257 (772 s) | ≈ 960 (≈ 7,100 s) | — | — | stopped at 3.0×10⁻⁸ |
 | linear, 128², CPU | 1,216 (3.6 s) | 2,451 (7.7 s) | 3,911 (12 s) | 17,413 (48 s) | unreachable |
 | linear, 256², CPU | 1,160 (8.8 s) | 2,420 (23 s) | 9,816 (83 s) | 86,149 (618 s) | unreachable |
 | linear, 512², GPU | 1,173 (16 s) | 2,370 (34 s) | 10,000 (123 s) | 92,338 (984 s) | unreachable |
-| linear, 1024², GPU, ε = 0.001 | 1,258 (47 s) | 3,538 (159 s) | 9,006 (525 s) | 19,494 (1,246 s) | ≈ 2×10⁶ (estimate) |
+| linear, 1024², GPU, ε = 0.001, b = 0.05 | 1,241 (44 s) | 2,803 (104 s) | 5,797 (269 s) | 13,965 (763 s) | 74,486 (4,484 s) at 10⁻⁴ |
+| linear, 2048², GPU, ε = 0.001, b = 0.05 | 1,222 (180 s) | 2,714 (415 s) | 10,844 (1,741 s) | — | ≈ 9×10⁶ at 10⁻⁴ (estimate) |
+| — then Jacobian from 8.2×10⁻⁷ | — | — | — | 73,133 (19,809 s) | 98,324 (113,807 s †) at 10⁻⁴ |
+| Jacobian, 4096², GPU, ε = 0.001 | 651 (460 s †) | 2,978 (2,973 s †) | 11,297 (16,366 s †) | 20,612 (34,529 s †) | 56,782 (360,772 s †) at 10⁻⁴ |
 
-(`reports/figures/dlc_ga_eps01.png`, `reports/figures/dlc_ga_eps001.png`.)
+(† RTX 3090, shared with other jobs; for the 2048² run, from 3.9×10⁻⁶ on. Figures: `reports/figures/dlc_ga_eps01.png`, `reports/figures/dlc_ga_eps001.png`.)
 
-- **The gen-α step count depends neither on the grid nor on ε.** About 260 steps reach the end of spinodal decomposition on every grid from 128² to 1024² and for both ε, and about 700 reach the first coarsening stage on 128²–512². The step size is set by accuracy alone, as in Paper 1, and steady state costs about 1,500 steps, about 1.6 times the 917 steps at α = 3000 on 64².
+- **At ε = 0.01 the gen-α step count does not depend on the grid.** About 260 steps reach the end of spinodal decomposition and about 700 reach the first coarsening stage on 128²–512². The step size is set by accuracy alone, as in Paper 1.
 - **The linear step count is 4–5 times gen-α's up to 10⁻⁴, then runs away.** From 10⁻³ on, the step-size plateau of the explicit degenerate term takes over: 86,000–92,000 steps to 10⁻² on the resolved grids (256², 512²), against about 1,450 for gen-α. The under-resolved 128² run needs fewer (17,413), because its interfaces are smeared over a cell.
 - **Cost to a given time.** Up to t = 10⁻², the linear scheme is still cheaper in wall time: 20 times on 128² (48 s against 995 s), and at least 6 times on 256² (618 s, while gen-α was at 7.6×10⁻³ when its hour ran out). Its trial steps are 300 times cheaper, which outweighs 60 times more steps.
-- **Steady state.** Only gen-α reaches it: 1,494 steps and 22 minutes on 128² on a laptop CPU. On 256² at 2 s per trial step, the same ≈ 2,100 trial steps would take about 70 minutes.
-- **ε = 0.001.** The pattern is the same: 260 gen-α steps against 1,258 linear steps to the end of spinodal decomposition, but 781 s against 47 s. Reaching steady state on 1024² with gen-α would take about 2,100 trial steps × 4 s ≈ 2.5 hours on this GPU, against about 2×10⁶ steps (roughly a day) for the linear scheme.
+- **Stationary state.** Only gen-α reaches one at ε = 0.01: 1,494 steps and 22 minutes on 128² on a laptop CPU, although that state is pinned by the coarse grid (Section 1.4). On 256² at 2 s per trial step, the same ≈ 2,100 trial steps would take about 70 minutes.
+- **ε = 0.001.** gen-α again needs about 260 steps to the end of spinodal decomposition, but then about four times as many to 10⁻⁸ as to the same stage at ε = 0.01, because Algorithm 1 rejects nearly half of its trial steps. It took 6.6 hours to reach 3.0×10⁻⁸ on 1024², where the linear scheme needs under 3 minutes.
+
+### 2.6 Linearly implicit BDF2 with the full Jacobian
+
+At ε = 0.001 the linear scheme is held at Δt ≈ 10⁻¹¹ by stability on 2048², and gen-α is too expensive. A third integrator (`LinJacLogCH` in `ihaar/degenerate.py`) takes one Newton step with the full Jacobian per time step, from the extrapolated state. It stays second order, needs no stabilization constants, and removes the stability limit.
+
+- **Linear solve.** One GMRES solve per step (restart 40), with a preconditioner that is diagonal in the DCT basis and uses the largest mobility. The Krylov work is in single precision; the residual and the state stay in double precision. The error is estimated with Milne's device, so no companion solve is needed.
+- **Gain on the laptop, 2048².** In 3 hours it advanced from 8.2×10⁻⁷ to 3.9×10⁻⁶, 3.7 times as far as the linear scheme would have. Between drop disappearances its steps are 50–500 times the linear ones, and the gain grows as the drops coarsen (`reports/figures/dlc_linjac_eps001.png`).
+- **To t = 10⁻⁴.** On the shared RTX 3090, 2048² took another 23.4 hours, and 4096² took 100 hours from t = 0. The median step on 4096² grows from 7×10⁻¹² at 10⁻⁸–10⁻⁷ to 3.2×10⁻⁹ at 3×10⁻⁵–10⁻⁴.
+- **What limits it now.** The linear systems become harder as the step grows. The 4096² run averages 59 GMRES iterations per trial step, but about 100 beyond t = 5×10⁻⁵, and 8,488 of its 14,396 rejections are solves that did not converge within 400 iterations. A better preconditioner is the clearest way to make it faster.
 
 ## 3. Task 2: quartic potential and unit mobility against Paper 2
 
@@ -361,7 +422,7 @@ The same four runs on the GPU (`results/E19_paper2_gpu.json`) give the same ener
 
 ### 3.4 Resolved Example III
 
-To check whether the frozen pattern of Example III is physics or grid pinning, we reran it with the interface resolved: N = 2048 (ε/h = 2, 4.2 million unknowns) on the GPU, with the same initial data and staged step sizes (2,000 steps each at Δt = 10⁻⁷, 10⁻⁶, 10⁻⁵ and 10⁻⁴), up to t = 0.22.
+To check whether the frozen pattern of Example III is physics or grid pinning, we reran it with the interface resolved: N = 2048 (ε/h = 2, 4.2 million unknowns) on the GPU, with a seed of the same amplitude and staged step sizes (2,000 steps each at Δt = 10⁻⁷, 10⁻⁶, 10⁻⁵ and 10⁻⁴), up to t = 0.22.
 
 | run | ε/h | unknowns | steps | wall | ms/step | E at freeze / end |
 |---|---|---|---|---|---|---|
@@ -370,6 +431,7 @@ To check whether the frozen pattern of Example III is physics or grid pinning, w
 
 (`reports/figures/paper2_res_III.png`.)
 
+- **Correction (2026-12-25).** In this run the seed was scaled with the grid: it covered 8 cells, (0, 0.004)² instead of (0, 0.08)², so the initial data were not those of the N = 100 run. Repeated with the correct seed and the Jacobian scheme (`experiments/paper_runs.py seed`), the energies are −0.186 at 2×10⁻³, −0.221 at 2×10⁻² and −0.237 at 0.2, close to the values below. The run does not freeze either, so the conclusions stand. Away from the seed, rounding errors trigger the separation in both runs.
 - **The resolved run does not freeze.** The whole domain decomposes at t ≈ 10⁻⁴ into a pattern of wavelength ≈ 2π√2 ε ≈ 0.009, smaller than Paper 2's h. It then coarsens steadily: E = −0.189 at 2×10⁻³, −0.223 at 2×10⁻², −0.238 at 0.22. (The panel at 2×10⁻⁴ is aliased: the pattern is finer than the 512² image used for plotting.)
 - **On Paper 2's mesh the dynamics are wrong, not just inaccurate.** The most unstable wavelength cannot be represented, so the grid only develops the rings seeded by the initial data, and then pins them. The pinned state has a lower energy (−0.244) than the resolved state at t = 0.22 because an interface thinner than a cell is charged far too little gradient energy. Paper 2's remark that "the phase transition stopped before coarsening" describes this artefact; Examples III and IV need ε/h ≳ 1, i.e. about 10⁶ unknowns, to be meaningful.
 - **Cost.** 50 ms per step for 4.2 million unknowns is about 12 ns per unknown per step, against 120 ns per unknown per step for the CPU at 10⁴ unknowns. Paper 2's nonconforming element would need about 12.6 million unknowns for the same h. A sparse direct factorization of that size (fill-in of order 10⁹ non-zeros, i.e. tens of gigabytes) does not fit in a laptop's memory, and an iterative solver would need a multigrid preconditioner for a fourth-order nonconforming element. Neither is trivial; for the IHWC scheme the resolved run is the same code with a larger N.
@@ -378,12 +440,14 @@ To check whether the frozen pattern of Example III is physics or grid pinning, w
 
 **Task 1 (degenerate mobility, logarithmic potential, against Paper 1).**
 
-- The IHWC discretization solves the problem with u inside (0,1) at every accepted step and mass conserved to 10⁻¹⁴–10⁻¹¹. It reproduces Paper 1's α = 3000 example (energy, step-size history, coarsening sequence) and runs ε = 0.01 (α = 10⁴) and ε = 0.001 (α = 10⁶).
-- In Paper 1's time units the dynamics scale like ε⁴ and the required grid like 1/ε: 256² for ε = 0.01 and at least 1024² for ε = 0.001.
-- Two time integrators were compared on the same discretization:
-  - **Linear, stabilized, variable-step BDF2:** about 400 flops per DOF per step, 25–50 times cheaper per step than Paper 1's Newton–GMRES. It is the cheapest way through spinodal decomposition and early coarsening: α = 3000 to Paper 1's 1.5×10⁻² in 3–20 s on a laptop CPU, and ε = 0.01 to 10⁻² in 48 s (128²) or 10 minutes (256²). Its step size stops growing once coarsening starts (≈ 10⁻⁶, 10⁻⁷ and 10⁻¹⁰ for the three cases), so it cannot reach steady state.
-  - **Paper 1's generalized-α with Algorithm 1 adaptivity:** about as many steps as Paper 1 (1.2–1.5 times, the same 3 Newton iterations, 22–29 GMRES iterations against 30–40), independent of the grid and of ε. It reaches steady state: α = 3000 in 917 steps (2.6 minutes, 64²) and ε = 0.01 in 1,494 steps (22 minutes, 128²). Its cost per DOF per step is of the same order as Paper 1's, ≈ 10⁴ flops.
-- The best strategy is a hybrid: the linear scheme up to the end of early coarsening, then gen-α.
+- The IHWC discretization solves the problem with u inside (0,1) at every accepted step (except at ε = 0.001 on 1024², and briefly on 2048² with the linear scheme) and mass conserved to 10⁻¹⁴–10⁻¹¹. It reproduces Paper 1's α = 3000 example (energy, step-size history, coarsening sequence) and runs ε = 0.01 (α = 10⁴) and ε = 0.001 (α = 10⁶).
+- In Paper 1's time units the dynamics scale like ε⁴ and the required grid like 1/ε per direction: at least 256² for ε = 0.01, and 4096² for the late stages at ε = 0.001.
+- On coarser grids the drops turn into squares aligned with the grid. At ε = 0.001 and t = 10⁻⁴, a₄ is 0.95 on 1024², 0.57 on 2048² and 0.06 on 4096². The energies on the two finer grids agree to 0.7%, so the energy does not reveal the problem; the drop shapes should be checked as well.
+- Three time integrators were compared on the same discretization:
+  - **Linear, stabilized, variable-step BDF2:** about 400 flops per DOF per step, 25–50 times cheaper per step than Paper 1's Newton–GMRES. It is the cheapest way through spinodal decomposition and early coarsening: α = 3000 to Paper 1's 1.5×10⁻² in 3–20 s on a laptop CPU, and ε = 0.01 to 10⁻² in 48 s (128²) or 10 minutes (256²). Its step size stops growing once coarsening starts (≈ 10⁻⁶ at α = 3000, 10⁻⁷ at ε = 0.01 and 10⁻¹¹ at ε = 0.001 on 2048²), so it cannot reach steady state.
+  - **Paper 1's generalized-α with Algorithm 1 adaptivity:** about as many steps as Paper 1 (1.2–1.5 times, the same 3 Newton iterations, 22–29 GMRES iterations against 30–40). It reaches a stationary state: α = 3000 in 917 steps (2.6 minutes, 64²) and ε = 0.01 in 1,494 steps (22 minutes, 128²), although the latter is pinned by the coarse grid with three drops left. At ε = 0.001 it is too slow to be useful. Its cost per DOF per step is of the same order as Paper 1's, ≈ 10⁴ flops.
+  - **Linearly implicit BDF2 with the full Jacobian:** one GMRES solve per step. It removes the stability limit of the linear scheme at ε = 0.001 and is the only one of the three that brought the 2048² and 4096² runs to t = 10⁻⁴, in days rather than weeks.
+- The best strategy is a hybrid: the linear scheme through spinodal decomposition and early coarsening, then an implicit integrator: gen-α for moderate ε, and the Jacobian scheme for small ε on fine grids.
 
 **Task 2 (quartic potential, unit mobility, against Paper 2).**
 
@@ -395,4 +459,5 @@ To check whether the frozen pattern of Example III is physics or grid pinning, w
 
 - Paper 1 and Paper 2 give no wall times, so the comparison with them is by step counts and flop models, not by seconds.
 - We use Neumann conditions, while Paper 1 uses periodic ones, and different random initial data, so the late coarsening differs in detail.
-- The gen-α runs at 512² and 1024² stopped at their time budgets (40 and 30 minutes) before late coarsening.
+- Not every run reaches a steady state. The gen-α runs on 256² and 512² at ε = 0.01 stopped at their time budgets, we stopped the one on 1024² at ε = 0.001, and the ε = 0.001 runs on 2048² and 4096² end at t = 10⁻⁴ with 6 and 10 drops left.
+- The 4096² run has no finer grid to check it against; its small a₄ and its energy agreement with 2048² are the evidence that it is resolved.

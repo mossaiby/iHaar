@@ -22,11 +22,11 @@ venv/
 *.toc
 *.spl
 paper/*.pdf
-# compiled submissions (the figure PDFs in paper/submission_ewc ARE needed and stay tracked)
-paper/submission_ewc/manuscript.pdf
-paper/submission_ewc/ESM_1.pdf
-paper/submission_ewc/ESM_1_source.zip
-paper/submission_ewc/latex_source.zip
+# compiled submission (the figure PDFs in paper/submission_main ARE needed there)
+paper/submission_main/manuscript.pdf
+paper/submission_main/ESM_1.pdf
+paper/submission_main/ESM_1_source.zip
+paper/submission_main/latex_source.zip
 
 # Figure previews (PDF figures are tracked)
 figures/*.png

@@ -1,6 +1,9 @@
-"""CSV data for the gnuplot figures of the Computational Mechanics manuscript.
+"""CSV data for the gnuplot figures of the spectrum and Example 1 in paper/main.tex.
 
-    python experiments/export_plot_data.py
+    python experiments/export_plot_data.py [--all]
+
+--all also writes the data of the graphs of the earlier version (elastostatics, SAV); the graphs of the
+phase-field examples are written by paper_figs.py.
 
 Reads results/*.json (written by run_all.py) and writes paper/Figures/data/*.csv. Each file starts
 with a '#' header line naming its columns; missing values are written as NaN. The gnuplot scripts
@@ -150,6 +153,7 @@ def cahn_hilliard():
 
 
 if __name__ == "__main__":
-    for f in (spectrum, verification_cost, traction, stress_line, adaptivity_cases, q2, local, interface,
+    for f in (spectrum, verification_cost) if "--all" not in sys.argv else (
+              spectrum, verification_cost, traction, stress_line, adaptivity_cases, q2, local, interface,
               allen_cahn_circle, cahn_hilliard):
         f()

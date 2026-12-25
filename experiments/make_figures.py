@@ -17,6 +17,7 @@ from matplotlib.ticker import LogLocator, NullFormatter, FixedLocator, FixedForm
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, ROOT)
 RES = os.path.join(ROOT, "results"); OUT = os.path.join(ROOT, "figures", "panels")
+# (earlier version of the paper; paper/main.tex uses paper_figs.py)
 # --paper: write only the field and surface images of the Computational Mechanics manuscript to
 # paper/Figures, under the names used there, in the manuscript font (STIX Two). The graphs of that
 # manuscript are gnuplot scripts in paper/Figures (data from experiments/export_plot_data.py).
